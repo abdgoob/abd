@@ -9,12 +9,24 @@ const projectSlugs = [
   "archform",
   "forma-studio",
   "northstar",
+  "prodwb",
+  "liberty-landscapes",
+  "irish-house",
+  "mccann-window",
 ] as const;
 
-const liveProjectSlugs: ReadonlySet<(typeof projectSlugs)[number]> = new Set([
-  "crav",
-  "vortex",
-]);
+const liveProjectUrls = {
+  crav: "https://www.cravburgers.shop/",
+  vortex: "https://gym-vortex.vercel.app/",
+  prodwb: "https://prodwb.vercel.app/",
+  "liberty-landscapes": "https://liberty-mockup.vercel.app/",
+  "irish-house": "https://irish-no-refest.vercel.app/",
+  "mccann-window": "https://mobile-mockup-orpin.vercel.app/",
+} as const satisfies Partial<Record<(typeof projectSlugs)[number], string>>;
+
+const liveProjectSlugs: ReadonlySet<(typeof projectSlugs)[number]> = new Set(
+  Object.keys(liveProjectUrls) as (keyof typeof liveProjectUrls)[],
+);
 
 const capabilityCounts: Record<(typeof projectSlugs)[number], number> = {
   crav: 8,
@@ -25,6 +37,10 @@ const capabilityCounts: Record<(typeof projectSlugs)[number], number> = {
   archform: 7,
   "forma-studio": 6,
   northstar: 7,
+  prodwb: 7,
+  "liberty-landscapes": 7,
+  "irish-house": 7,
+  "mccann-window": 7,
 };
 
 const whatsappUrl = "https://wa.me/923342239574";
@@ -65,7 +81,7 @@ async function expectExternal(link: Locator, href: string) {
   await expect(link).toHaveAttribute("rel", /noreferrer/);
 }
 
-test("homepage is one ordered eight-project experience with honest contact UI", async ({ page }) => {
+test("homepage is one ordered twelve-project experience with honest contact UI", async ({ page }) => {
   await page.goto("/?webgl-off");
   await waitForExperience(page);
 
@@ -78,10 +94,10 @@ test("homepage is one ordered eight-project experience with honest contact UI", 
   expect(sectionOrder).toEqual(["home", "selected-work", "services", "process", "about", "contact"]);
 
   const rows = page.locator("[data-project-index] > [data-project-row]");
-  await expect(rows).toHaveCount(8);
+  await expect(rows).toHaveCount(projectSlugs.length);
   expect(await rows.evaluateAll((items) => items.map((item) => item.getAttribute("data-project-row")))).toEqual(projectSlugs);
   await expect(page.locator('[data-project-index] a[href^="/work/"]')).toHaveCount(0);
-  await expect(page.locator("[data-project-expand]")).toHaveCount(8);
+  await expect(page.locator("[data-project-expand]")).toHaveCount(projectSlugs.length);
 
   const visibleCopy = await page.locator("body").innerText();
   expect(visibleCopy).not.toMatch(/concept project|demo project|fake project|mock project/i);
@@ -151,7 +167,7 @@ test("first and last case studies expand inline without changing route", async (
   await page.goto("/?webgl-off#selected-work");
   await waitForExperience(page);
 
-  for (const slug of ["crav", "northstar"] as const) {
+  for (const slug of ["crav", "mccann-window"] as const) {
     const panel = await openProject(page, slug);
     expect(new URL(page.url()).pathname).toBe("/");
     await expect(panel.locator("[data-project-capability]")).toHaveCount(capabilityCounts[slug]);
@@ -165,7 +181,7 @@ test("first and last case studies expand inline without changing route", async (
   await expect(page.locator('[data-project-panel="crav"]')).toHaveAttribute("inert", "");
 });
 
-test("all eight inline studies expose the requested capability systems", async ({ page }, testInfo) => {
+test("all twelve inline studies expose the requested capability systems", async ({ page }, testInfo) => {
   test.skip(testInfo.project.name !== "desktop-chromium");
   await page.goto("/?webgl-off#selected-work");
   await waitForExperience(page);
@@ -180,9 +196,9 @@ test("all eight inline studies expose the requested capability systems", async (
     await expect(page.locator('[data-expansion-state="open"]')).toHaveCount(1);
   }
 
-  const finalButton = page.locator('[data-project-expand="northstar"]');
-  await page.locator('[data-project-collapse="northstar"]').click();
-  await expect(page.locator('[data-project-panel="northstar"]')).toHaveAttribute("data-expansion-state", "closed");
+  const finalButton = page.locator('[data-project-expand="mccann-window"]');
+  await page.locator('[data-project-collapse="mccann-window"]').click();
+  await expect(page.locator('[data-project-panel="mccann-window"]')).toHaveAttribute("data-expansion-state", "closed");
   await expect(finalButton).toBeFocused();
   await expect(page.locator("body")).not.toHaveAttribute("data-expanded-project", /.+/);
 });
@@ -255,32 +271,16 @@ test("live project sites and every project contact CTA are external and exact", 
   await page.goto("/?webgl-off");
   await waitForExperience(page);
 
-  await expectExternal(
-    page.locator('[data-project-live="crav"]'),
-    "https://www.cravburgers.shop/",
-  );
-  await expect(page.locator("[data-project-live]")).toHaveCount(1);
-  await expectExternal(
-    page.locator('[data-project-card-live="crav"]'),
-    "https://www.cravburgers.shop/",
-  );
-  await expect(page.locator('[data-project-card-live="crav"]')).toContainText(
-    "Visit cravburgers.shop",
-  );
-  await expectExternal(
-    page.locator('[data-project-live="vortex"]'),
-    "https://gym-vortex.vercel.app/",
-  );
-  await expect(page.locator('[data-project-live="vortex"]')).toContainText(
-    "View live site",
-  );
-  await expectExternal(
-    page.locator('[data-project-card-live="vortex"]'),
-    "https://gym-vortex.vercel.app/",
-  );
-  await expect(page.locator('[data-project-card-live="vortex"]')).toContainText(
-    "Visit gym-vortex.vercel.app",
-  );
+  for (const [slug, url] of Object.entries(liveProjectUrls)) {
+    await expectExternal(page.locator(`[data-project-live="${slug}"]`), url);
+    await expect(page.locator(`[data-project-live="${slug}"]`)).toContainText(
+      "View live site",
+    );
+    await expectExternal(page.locator(`[data-project-card-live="${slug}"]`), url);
+    await expect(page.locator(`[data-project-card-live="${slug}"]`)).toContainText(
+      `Visit ${new URL(url).hostname.replace(/^www\./, "")}`,
+    );
+  }
   await expect(page.locator("[data-project-live]")).toHaveCount(liveProjectSlugs.size);
   await expect(page.locator("[data-project-card-live]")).toHaveCount(liveProjectSlugs.size);
   await expect(page.locator("[data-project-card-expand]")).toHaveCount(
@@ -343,8 +343,8 @@ test("collapsed details are isolated and keyboard controls restore focus", async
   await page.goto("/?webgl-off#selected-work");
   await waitForExperience(page);
 
-  await expect(page.locator('[data-project-panel][aria-hidden="true"]')).toHaveCount(8);
-  await expect(page.locator('[data-project-panel][inert]')).toHaveCount(8);
+  await expect(page.locator('[data-project-panel][aria-hidden="true"]')).toHaveCount(projectSlugs.length);
+  await expect(page.locator('[data-project-panel][inert]')).toHaveCount(projectSlugs.length);
   await expect(page.locator(".work-list__visual-clone")).toHaveCount(0);
 
   const explore = page.locator('[data-project-expand="zens-den"]');
@@ -967,8 +967,8 @@ test("coarse pointers keep all project covers as static original images", async 
   await page.goto("/#selected-work");
   await waitForExperience(page);
 
-  await expect(page.locator('[data-project-halftone][data-halftone-state="fallback"]')).toHaveCount(8);
-  await expect(page.locator("[data-project-halftone] img")).toHaveCount(8);
+  await expect(page.locator('[data-project-halftone][data-halftone-state="fallback"]')).toHaveCount(projectSlugs.length);
+  await expect(page.locator("[data-project-halftone] img")).toHaveCount(projectSlugs.length);
   await expect(page.locator("[data-project-halftone] canvas")).toHaveCount(0);
 });
 

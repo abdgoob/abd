@@ -133,6 +133,38 @@ const northstarCover = {
   note: "Original artwork created for this portfolio.",
 } as const;
 
+const prodwbCover = {
+  src: "/media/prodwb/prodwb-hero.webp",
+  alt: "PRODWB producer portfolio hero with dark red editorial typography and atmospheric motion",
+  width: 1600,
+  height: 1000,
+  label: "Producer portfolio",
+} as const;
+
+const libertyLandscapesCover = {
+  src: "/media/liberty-landscapes/liberty-landscapes-hero.webp",
+  alt: "Liberty Landscapes hero featuring a cinematic garden and conversion-focused project planning",
+  width: 1600,
+  height: 1000,
+  label: "Landscape experience",
+} as const;
+
+const irishHouseCover = {
+  src: "/media/irish-house/irish-house-hero.webp",
+  alt: "The House contemporary Irish public-house hero with warm architectural imagery and brass typography",
+  width: 1600,
+  height: 1000,
+  label: "Hospitality experience",
+} as const;
+
+const mccannWindowCover = {
+  src: "/media/mccann-window/mccann-window-hero.webp",
+  alt: "McCann Window and Exteriors consultation hero with residential imagery and project-planning call to action",
+  width: 1600,
+  height: 1000,
+  label: "Consultation experience",
+} as const;
+
 export const projects = [
   {
     slug: "crav",
@@ -333,5 +365,105 @@ export const projects = [
       "Lead-generation UX",
     ],
     palette: { background: "#0b1d34", foreground: "#f0ede5", accent: "#376de3" },
+  },
+  {
+    slug: "prodwb",
+    title: ["PROD", "WB"],
+    compactTitle: "PRODWB",
+    category: "Music Producer / Beatmaker Portfolio",
+    role: "Design & Development",
+    shortDescription:
+      "A premium producer portfolio pairing dark editorial art direction with reactive avatar interaction and cinematic motion.",
+    longDescription:
+      "A premium music producer and beatmaker portfolio with a dark editorial aesthetic, DitherVeil avatar interaction, cinematic transitions, bold typography and an immersive selected-work experience.",
+    liveUrl: "https://prodwb.vercel.app/",
+    contactLabel: "Want something like this?",
+    cover: prodwbCover,
+    media: [prodwbCover],
+    capabilities: [
+      "Dark editorial direction",
+      "DitherVeil avatar interaction",
+      "Cinematic transitions",
+      "Bold typography",
+      "Selected-work experience",
+      "Music platform links",
+      "Responsive portfolio design",
+    ],
+    palette: { background: "#08070c", foreground: "#f4f1ea", accent: "#cf3543" },
+  },
+  {
+    slug: "liberty-landscapes",
+    title: ["LIBERTY", "LANDSCAPES"],
+    compactTitle: "LIBERTY LANDSCAPES",
+    category: "Landscaping / Lead Generation",
+    role: "Design & Development",
+    shortDescription:
+      "A premium landscaping website combining cinematic outdoor imagery with a refined, conversion-focused planning journey.",
+    longDescription:
+      "A premium conversion-focused landscaping website with cinematic outdoor imagery, refined editorial styling and an interactive multi-step project-planning and lead-qualification flow.",
+    liveUrl: "https://liberty-mockup.vercel.app/",
+    contactLabel: "Want something like this?",
+    cover: libertyLandscapesCover,
+    media: [libertyLandscapesCover],
+    capabilities: [
+      "Cinematic outdoor imagery",
+      "Editorial visual system",
+      "Multi-step project planner",
+      "Lead qualification flow",
+      "Service storytelling",
+      "Conversion-focused calls to action",
+      "Responsive landscape design",
+    ],
+    palette: { background: "#163226", foreground: "#f6f2e8", accent: "#d7b56d" },
+  },
+  {
+    slug: "irish-house",
+    title: ["THE", "HOUSE"],
+    compactTitle: "THE HOUSE / IRISH HOUSE",
+    category: "Hospitality / Irish Public House",
+    role: "Design & Development",
+    shortDescription:
+      "An immersive contemporary Irish public-house experience shaped by cinematic scrolling, expressive type and hospitality storytelling.",
+    longDescription:
+      "An immersive contemporary Irish public-house concept for Austin with Son Daven-inspired art direction, cinematic scrolling, strong typography, food and drink storytelling, menu interactions, reservations and premium hospitality visuals.",
+    liveUrl: "https://irish-no-refest.vercel.app/",
+    contactLabel: "Want something like this?",
+    cover: irishHouseCover,
+    media: [irishHouseCover],
+    capabilities: [
+      "Cinematic hospitality direction",
+      "Scroll-driven storytelling",
+      "Food and drink narratives",
+      "Interactive menu experience",
+      "Reservation journey",
+      "Expressive typography",
+      "Responsive hospitality design",
+    ],
+    palette: { background: "#17150f", foreground: "#c9b38e", accent: "#a89474" },
+  },
+  {
+    slug: "mccann-window",
+    title: ["McCANN", "WINDOW"],
+    compactTitle: "McCANN WINDOW & EXTERIORS",
+    category: "Windows / Home Improvement",
+    role: "Design & Development",
+    shortDescription:
+      "A polished mobile-first consultation that turns replacement-window planning into a clear, guided homeowner journey.",
+    longDescription:
+      "A mobile-first replacement-window consultation experience that guides homeowners through rooms, window problems, options, photo uploads and project details in a polished interactive flow.",
+    liveUrl: "https://mobile-mockup-orpin.vercel.app/",
+    contactLabel: "Want something like this?",
+    cover: mccannWindowCover,
+    media: [mccannWindowCover],
+    capabilities: [
+      "Mobile-first consultation",
+      "Room-by-room planning",
+      "Window problem discovery",
+      "Option selection",
+      "Photo upload flow",
+      "Project detail capture",
+      "Responsive conversion UX",
+    ],
+    palette: { background: "#f7f4ee", foreground: "#17343d", accent: "#d66a2c" },
   },
 ] as const satisfies readonly Project[];

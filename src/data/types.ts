@@ -14,7 +14,11 @@ export type ProjectSlug =
   | "nova-ai"
   | "archform"
   | "forma-studio"
-  | "northstar";
+  | "northstar"
+  | "prodwb"
+  | "liberty-landscapes"
+  | "irish-house"
+  | "mccann-window";
 
 export type ProjectMedia = {
   src: string;
