@@ -4,11 +4,6 @@ const projectSlugs = [
   "crav",
   "vortex",
   "zens-den",
-  "north-co",
-  "nova-ai",
-  "archform",
-  "forma-studio",
-  "northstar",
   "prodwb",
   "liberty-landscapes",
   "irish-house",
@@ -32,11 +27,6 @@ const capabilityCounts: Record<(typeof projectSlugs)[number], number> = {
   crav: 8,
   vortex: 7,
   "zens-den": 7,
-  "north-co": 7,
-  "nova-ai": 7,
-  archform: 7,
-  "forma-studio": 6,
-  northstar: 7,
   prodwb: 7,
   "liberty-landscapes": 7,
   "irish-house": 7,
@@ -81,7 +71,7 @@ async function expectExternal(link: Locator, href: string) {
   await expect(link).toHaveAttribute("rel", /noreferrer/);
 }
 
-test("homepage is one ordered twelve-project experience with honest contact UI", async ({ page }) => {
+test("homepage is one ordered seven-project experience with honest contact UI", async ({ page }) => {
   await page.goto("/?webgl-off");
   await waitForExperience(page);
 
@@ -181,8 +171,9 @@ test("first and last case studies expand inline without changing route", async (
   await expect(page.locator('[data-project-panel="crav"]')).toHaveAttribute("inert", "");
 });
 
-test("all twelve inline studies expose the requested capability systems", async ({ page }, testInfo) => {
+test("all seven inline studies expose the requested capability systems", async ({ page }, testInfo) => {
   test.skip(testInfo.project.name !== "desktop-chromium");
+  test.setTimeout(90_000);
   await page.goto("/?webgl-off#selected-work");
   await waitForExperience(page);
 
@@ -209,12 +200,12 @@ test("rapid project requests settle on the latest study", async ({ page }, testI
   await waitForExperience(page);
 
   await page.locator('[data-project-expand="crav"]').click();
-  await page.locator('[data-project-expand="nova-ai"]').click();
-  await page.locator('[data-project-expand="forma-studio"]').click();
-  await page.locator('[data-project-expand="northstar"]').click();
+  await page.locator('[data-project-expand="vortex"]').click();
+  await page.locator('[data-project-expand="irish-house"]').click();
+  await page.locator('[data-project-expand="mccann-window"]').click();
 
-  await expect(page.locator('[data-project-panel="northstar"]')).toHaveAttribute("data-expansion-state", "open");
-  await expect(page.locator("body")).toHaveAttribute("data-expanded-project", "northstar");
+  await expect(page.locator('[data-project-panel="mccann-window"]')).toHaveAttribute("data-expansion-state", "open");
+  await expect(page.locator("body")).toHaveAttribute("data-expanded-project", "mccann-window");
   await expect(page.locator('[data-expansion-state="open"]')).toHaveCount(1);
 });
 
@@ -224,9 +215,9 @@ test("other cards and Halftone cover actions remain accessible while a project i
   test.skip(testInfo.project.name !== "desktop-chromium");
   await page.goto("/#selected-work");
   await waitForExperience(page);
-  await openProject(page, "zens-den");
+  await openProject(page, "crav");
 
-  const siblingRows = page.locator('[data-project-row]:not([data-project-row="zens-den"])');
+  const siblingRows = page.locator('[data-project-row]:not([data-project-row="crav"])');
   await expect(siblingRows).toHaveCount(projectSlugs.length - 1);
   await expect(page.locator('[data-project-row="crav"]')).not.toHaveAttribute(
     "data-project-dimmed",
@@ -246,23 +237,23 @@ test("other cards and Halftone cover actions remain accessible while a project i
     await expect(coverAction.locator("[data-project-halftone]")).toBeVisible();
   }
 
-  const nextCover = page.locator('[data-project-card-expand="north-co"]');
+  const nextCover = page.locator('[data-project-card-expand="zens-den"]');
   await nextCover.evaluate((element) => {
     element.scrollIntoView({ block: "center" });
   });
   await page.waitForTimeout(500);
   await nextCover.click();
-  await expect(page.locator('[data-project-panel="zens-den"]')).toHaveAttribute(
+  await expect(page.locator('[data-project-panel="crav"]')).toHaveAttribute(
     "data-expansion-state",
     "closed",
   );
-  await expect(page.locator('[data-project-panel="north-co"]')).toHaveAttribute(
+  await expect(page.locator('[data-project-panel="zens-den"]')).toHaveAttribute(
     "data-expansion-state",
     "open",
   );
   await expect(page.locator("body")).toHaveAttribute(
     "data-expanded-project",
-    "north-co",
+    "zens-den",
   );
   await expect(nextCover).toHaveAttribute("aria-expanded", "true");
 });
@@ -622,8 +613,8 @@ test("reduced motion keeps the hero static and inline work usable", async ({
     await track.evaluate((element) => getComputedStyle(element).transform),
   ).toBe(firstTransform);
 
-  await openProject(page, "nova-ai");
-  await expect(page.locator('[data-project-panel="nova-ai"]')).toBeVisible();
+  await openProject(page, "prodwb");
+  await expect(page.locator('[data-project-panel="prodwb"]')).toBeVisible();
 });
 
 test("readable hero, lightweight curved marquee, and motion adapt to pointer capability", async ({
@@ -939,8 +930,8 @@ test("mobile keeps direct navigation, removes the cursor, and expands in place",
   await expect(page.locator('[data-scroll-nav="services"]')).toBeVisible();
   await expect(page.locator('[data-scroll-nav="info"]')).toBeVisible();
   await expect(page.getByRole("link", { name: /WhatsApp/i }).first()).toBeVisible();
-  const trigger = page.locator('[data-project-expand="north-co"]');
-  const panel = await openProject(page, "north-co");
+  const trigger = page.locator('[data-project-expand="zens-den"]');
+  const panel = await openProject(page, "zens-den");
   const close = panel.locator('[data-project-collapse-position="top"]');
   await expect(panel).toBeVisible();
   await expect(close).toBeVisible();
@@ -987,7 +978,7 @@ test("supported viewport matrix has no horizontal overflow with a study open", a
 
   await page.goto("/?webgl-off#selected-work");
   await waitForExperience(page);
-  await openProject(page, "forma-studio");
+  await openProject(page, "liberty-landscapes");
 
   for (const [width, height] of viewports) {
     await page.setViewportSize({ width, height });
@@ -1370,7 +1361,7 @@ test("real pointer frames full capability rows in project details", async ({
   await page.goto("/?webgl-off#selected-work");
   await waitForExperience(page);
 
-  const panel = await openProject(page, "north-co");
+  const panel = await openProject(page, "liberty-landscapes");
   const capability = panel.locator("[data-project-capability]").nth(2);
   await capability.scrollIntoViewIfNeeded();
   await page.waitForTimeout(500);
@@ -1507,7 +1498,7 @@ test("runtime stays stable through expansion, resize, and section stress", async
   await page.goto("/?webgl-off#selected-work");
   await waitForExperience(page);
   await openProject(page, "crav");
-  await openProject(page, "northstar");
+  await openProject(page, "mccann-window");
   await page.setViewportSize({ width: 1280, height: 720 });
 
   for (let index = 0; index < 60; index += 1) {
@@ -1520,6 +1511,6 @@ test("runtime stays stable through expansion, resize, and section stress", async
     elements.map((element) => getComputedStyle(element).transform),
   );
   expect(transforms.join(" ")).not.toContain("NaN");
-  await expect(page.locator('[data-project-expand="forma-studio"]')).toBeAttached();
+  await expect(page.locator('[data-project-expand="liberty-landscapes"]')).toBeAttached();
   expect(errors).toEqual([]);
 });

@@ -88,56 +88,11 @@ const zensMedia = [
   },
 ] as const;
 
-const northCoCover = {
-  src: "/media/north-co/north-co-hero.webp",
-  alt: "Original editorial still life of premium apparel, leather and sculptural packaging",
-  width: 1536,
-  height: 1024,
-  label: "Storefront direction",
-  note: "Original artwork created for this portfolio.",
-} as const;
-
-const novaCover = {
-  src: "/media/nova-ai/nova-ai-hero.webp",
-  alt: "Original luminous violet data form suspended in a deep cobalt environment",
-  width: 1536,
-  height: 1024,
-  label: "Product intelligence",
-  note: "Original artwork created for this portfolio.",
-} as const;
-
-const archformCover = {
-  src: "/media/archform/archform-hero.webp",
-  alt: "Original contemporary stone and glass residence in soft coastal daylight",
-  width: 1536,
-  height: 1024,
-  label: "Architecture showcase",
-  note: "Original fictional architecture artwork created for this portfolio.",
-} as const;
-
-const formaCover = {
-  src: "/media/forma-studio/forma-studio-hero.webp",
-  alt: "Original red, cream and black mixed-media editorial composition",
-  width: 1536,
-  height: 1024,
-  label: "Creative direction",
-  note: "Original artwork created for this portfolio.",
-} as const;
-
-const northstarCover = {
-  src: "/media/northstar/northstar-hero.webp",
-  alt: "Original navy, off-white and cobalt editorial business still life",
-  width: 1536,
-  height: 1024,
-  label: "Business system",
-  note: "Original artwork created for this portfolio.",
-} as const;
-
 const prodwbCover = {
   src: "/media/prodwb/prodwb-hero.webp",
   alt: "PRODWB producer portfolio hero with dark red editorial typography and atmospheric motion",
-  width: 1600,
-  height: 1000,
+  width: 1902,
+  height: 872,
   label: "Producer portfolio",
 } as const;
 
@@ -241,130 +196,6 @@ export const projects = [
       "Strong visual branding",
     ],
     palette: { background: "#17140f", foreground: "#d9d0ba", accent: "#9f8250" },
-  },
-  {
-    slug: "north-co",
-    title: ["NORTH &", "CO."],
-    compactTitle: "NORTH & CO.",
-    category: "Premium E-commerce Store",
-    role: "E-commerce Direction / Interaction",
-    shortDescription:
-      "A refined e-commerce experience focused on editorial product presentation, effortless discovery and a premium shopping journey.",
-    longDescription:
-      "North & Co. demonstrates how a fashion and lifestyle storefront can feel editorial without losing clarity. The system balances quiet product imagery, collection-led browsing and purposeful commerce interactions.",
-    liveUrl: null,
-    contactLabel: "Build an e-commerce experience",
-    cover: northCoCover,
-    media: [northCoCover],
-    capabilities: [
-      "Fashion and lifestyle storefront",
-      "Collection browsing",
-      "Product-detail interactions",
-      "Cart experience",
-      "Brand storytelling",
-      "Responsive e-commerce",
-      "Motion design",
-    ],
-    palette: { background: "#efe9dc", foreground: "#201d19", accent: "#8a4b2c" },
-  },
-  {
-    slug: "nova-ai",
-    title: ["NOVA", "AI"],
-    compactTitle: "NOVA AI",
-    category: "AI-Powered SaaS Website",
-    role: "Product Story / Interface Direction",
-    shortDescription:
-      "A modern AI product experience combining interactive demonstrations, clear product communication and a polished SaaS interface.",
-    longDescription:
-      "Nova AI demonstrates a premium SaaS story without relying on jargon or invented metrics. Product value unfolds through an interactive demonstration, focused feature narratives and a clear onboarding path.",
-    liveUrl: null,
-    contactLabel: "Build an AI website",
-    cover: novaCover,
-    media: [novaCover],
-    capabilities: [
-      "AI product landing experience",
-      "Interactive product demonstration",
-      "Dashboard UI direction",
-      "Onboarding flow",
-      "Feature storytelling",
-      "Smooth interface transitions",
-      "Responsive SaaS design",
-    ],
-    palette: { background: "#090b2c", foreground: "#ecebff", accent: "#8d62ff" },
-  },
-  {
-    slug: "archform",
-    title: ["ARCH", "FORM"],
-    compactTitle: "ARCHFORM",
-    category: "Architecture / Real Estate",
-    role: "Editorial System / Development",
-    shortDescription:
-      "An immersive property and architecture experience built around large-scale imagery, refined typography and effortless project discovery.",
-    longDescription:
-      "Archform demonstrates an image-first property experience where architecture stays central. A measured editorial grid supports immersive galleries, focused project details and a direct inquiry journey.",
-    liveUrl: null,
-    contactLabel: "Build a property website",
-    cover: archformCover,
-    media: [archformCover],
-    capabilities: [
-      "Property showcase",
-      "Architecture projects",
-      "Immersive gallery",
-      "Property details",
-      "Inquiry experience",
-      "Editorial typography",
-      "Premium responsive design",
-    ],
-    palette: { background: "#d8d0c1", foreground: "#24221e", accent: "#687775" },
-  },
-  {
-    slug: "forma-studio",
-    title: ["FORMA", "STUDIO"],
-    compactTitle: "FORMA STUDIO",
-    category: "Creative Agency Website",
-    role: "Art Direction / Development",
-    shortDescription:
-      "A bold editorial agency experience designed around project storytelling, creative credibility and high-quality lead generation.",
-    longDescription:
-      "Forma Studio demonstrates an expressive agency site that lets the work carry the story. Layered art direction, kinetic typography and clear case-study rhythms lead naturally into project inquiries.",
-    liveUrl: null,
-    contactLabel: "Build an agency website",
-    cover: formaCover,
-    media: [formaCover],
-    capabilities: [
-      "Creative positioning",
-      "Agency work showcase",
-      "Case-study presentation",
-      "Editorial typography",
-      "Motion-driven interactions",
-      "Lead-generation flow",
-    ],
-    palette: { background: "#f2eadc", foreground: "#17130f", accent: "#e1271d" },
-  },
-  {
-    slug: "northstar",
-    title: ["NORTH", "STAR"],
-    compactTitle: "NORTHSTAR",
-    category: "Business / Professional Services",
-    role: "Positioning / Web Experience",
-    shortDescription:
-      "A polished professional-services website focused on credibility, clear service communication and converting visitors into conversations.",
-    longDescription:
-      "Northstar demonstrates a structured business website where positioning is immediate and every section earns its place. Calm visual authority supports service clarity, proof-oriented content and a direct inquiry path.",
-    liveUrl: null,
-    contactLabel: "Build a business website",
-    cover: northstarCover,
-    media: [northstarCover],
-    capabilities: [
-      "Service presentation",
-      "Strong positioning",
-      "Business credibility",
-      "Case-study-style content",
-      "Inquiry experience",
-      "Responsive design",
-      "Lead-generation UX",
-    ],
-    palette: { background: "#0b1d34", foreground: "#f0ede5", accent: "#376de3" },
   },
   {
     slug: "prodwb",

@@ -241,7 +241,7 @@ export function SelectedWork({ items, whatsappUrl }: SelectedWorkProps) {
     >
       <div className="section-heading section-heading--work">
         <p>Selected work</p>
-        <p>Twelve digital experiences / Scroll through</p>
+        <p>Seven digital experiences / Scroll through</p>
       </div>
       <div className="selected-work__intro">
         <h2 id="selected-work-title">Work built to move people — and business.</h2>

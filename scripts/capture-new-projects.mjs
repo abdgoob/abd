@@ -8,7 +8,9 @@ const projects = [
     slug: "prodwb",
     url: "https://prodwb.vercel.app/",
     filename: "prodwb-hero.webp",
-    waitAfterLoad: 6_000,
+    waitAfterLoad: 15_000,
+    width: 1902,
+    height: 872,
   },
   {
     slug: "liberty-landscapes",
@@ -51,7 +53,10 @@ for (const project of captureProjects) {
   await mkdir(outputDirectory, { recursive: true });
 
   const page = await browser.newPage({
-    viewport: { width: 1600, height: 1000 },
+    viewport: {
+      width: project.width ?? 1600,
+      height: project.height ?? 1000,
+    },
     deviceScaleFactor: 1,
     colorScheme: "light",
   });
@@ -70,7 +75,7 @@ for (const project of captureProjects) {
   const outputPath = path.join(outputDirectory, project.filename);
   await page.screenshot({ path: pngPath });
   await sharp(pngPath)
-    .resize(1600, 1000, { fit: "cover" })
+    .resize(project.width ?? 1600, project.height ?? 1000, { fit: "cover" })
     .webp({ quality: 84, effort: 5 })
     .toFile(outputPath);
 
