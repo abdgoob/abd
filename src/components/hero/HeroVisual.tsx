@@ -80,6 +80,9 @@ export function HeroVisual() {
     const loaderEl = document.querySelector<HTMLElement>(".page-loader");
     const loaderBox = loaderEl?.querySelector<HTMLElement>("[data-loader-glass-box]") ?? null;
     const loaderPoster = loaderEl?.querySelector<HTMLElement>("[data-loader-poster]") ?? null;
+    // The refraction is written here, not on the loader itself: restyling the loader would
+    // disturb its own (compositor) exit animation every frame.
+    const loaderPrism = loaderEl?.querySelector<HTMLElement>(".page-loader__prism") ?? null;
     const saveData = Boolean((navigator as ConnectionNavigator).connection?.saveData);
     const staticMode = reducedMotion || saveData || !canUseWebgl();
 
@@ -96,6 +99,7 @@ export function HeroVisual() {
     let spinSpeed = 0;
     // Where the turn ends once loading is done (a whole number of turns), or -1 before that.
     let landingTarget = -1;
+    let refractionWritten = "";
     let posterWritten = "";
     let fadeWritten = "";
     // The live A fades in over the still only once the GPU has finished drawing it (see settled).
@@ -401,6 +405,9 @@ export function HeroVisual() {
         canvas.style.opacity = fade;
       }
 
+      // (Only while the loader is up: once it lifts away the A is facing front again.)
+      if (inLoader && loaderPrism) writeRefraction(loaderPrism, stage.spin);
+
       // The loader's still A fades only once the live A drawn over it is half in, in this same
       // frame: if the main thread stalls, both hold, so the letter can never blink out.
       if (loaderPoster) {
@@ -423,6 +430,32 @@ export function HeroVisual() {
         grounds.forEach((el) => (el.style.opacity = ground));
       }
     };
+
+    /**
+     * The loader's light follows the A as it turns, like a prism: the white beam meets its left
+     * face and the spectrum leaves its right face wherever they are now; the fan bends and opens
+     * as the light meets the glass more obliquely, and fades as the A turns edge-on (there is
+     * little glass in the beam's path). CSS reads these on the beam, inner ray and spectrum.
+     */
+    function writeRefraction(target: HTMLElement, spin: number) {
+      const c = Math.abs(Math.cos(spin));
+      const sn = Math.sin(spin);
+      const face = 0.12 + 0.88 * c; // the A's apparent width, as a share of its width at rest
+      const w = layout.stageBox.w;
+      const oblique = 1 - c;
+      const values = [
+        ["--refr-face", face.toFixed(3)],
+        ["--refr-in", `${((1 - face) * w * 0.33).toFixed(1)}px`],
+        ["--refr-out", `${(-(1 - face) * w * 0.3).toFixed(1)}px`],
+        ["--refr-tilt", `${(2.5 + 9 * sn + 5 * oblique).toFixed(2)}deg`],
+        ["--refr-spread", `${(2.6 * (0.75 + 1.5 * oblique)).toFixed(2)}deg`],
+        ["--refr-alpha", (0.3 + 0.7 * Math.pow(c, 0.6)).toFixed(3)],
+      ] as const;
+      const key = values.map((entry) => entry[1]).join("|");
+      if (key === refractionWritten) return;
+      refractionWritten = key;
+      for (const [name, value] of values) target.style.setProperty(name, value);
+    }
 
     function loaderProgress() {
       const value = Number.parseFloat(loaderEl?.style.getPropertyValue("--loader-p") ?? "");

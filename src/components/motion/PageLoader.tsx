@@ -349,13 +349,15 @@ export function PageLoader() {
         <span className="page-loader__beam" />
         <span className="page-loader__inner-ray" />
         <span className="page-loader__spectrum">
-          {RAYS.map((color, index) => (
-            <span
-              key={color}
-              className="page-loader__ray"
-              style={{ "--ray": color, "--i": index } as CSSProperties}
-            />
-          ))}
+          <span className="page-loader__fan">
+            {RAYS.map((color, index) => (
+              <span
+                key={color}
+                className="page-loader__ray"
+                style={{ "--ray": color, "--i": index } as CSSProperties}
+              />
+            ))}
+          </span>
         </span>
         {/* The glass A: a still render of the hero's letter (same pose), which the live WebGL
             A takes over from once its shaders are ready (HeroVisual draws it above the loader). */}
