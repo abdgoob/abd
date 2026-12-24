@@ -1,6 +1,7 @@
 import { expect, test, type Locator, type Page } from "@playwright/test";
 
 const projectSlugs = [
+  "james-robbins",
   "crav",
   "vortex",
   "zens-den",
@@ -11,6 +12,7 @@ const projectSlugs = [
 ] as const;
 
 const liveProjectUrls = {
+  "james-robbins": "https://jamescdrobbins.com/",
   crav: "https://www.cravburgers.shop/",
   vortex: "https://gym-vortex.vercel.app/",
   prodwb: "https://prodwb.vercel.app/",
@@ -24,6 +26,7 @@ const liveProjectSlugs: ReadonlySet<(typeof projectSlugs)[number]> = new Set(
 );
 
 const capabilityCounts: Record<(typeof projectSlugs)[number], number> = {
+  "james-robbins": 8,
   crav: 8,
   vortex: 7,
   "zens-den": 7,
@@ -64,6 +67,12 @@ async function openProject(page: Page, slug: (typeof projectSlugs)[number]) {
   return panel;
 }
 
+/** Compact index rows reveal their cover preview on hover (desktop, fine pointer). */
+async function revealCover(page: Page, slug: (typeof projectSlugs)[number]) {
+  await page.locator(`[data-project-row="${slug}"] .project-row__title`).hover();
+  await expect(page.locator(`[data-project-row="${slug}"] .project-row__cover`)).toHaveCSS("opacity", "1");
+}
+
 async function expectExternal(link: Locator, href: string) {
   await expect(link).toHaveAttribute("href", href);
   await expect(link).toHaveAttribute("target", "_blank");
@@ -71,7 +80,7 @@ async function expectExternal(link: Locator, href: string) {
   await expect(link).toHaveAttribute("rel", /noreferrer/);
 }
 
-test("homepage is one ordered seven-project experience with honest contact UI", async ({ page }) => {
+test("homepage is one ordered eight-project experience with honest contact UI", async ({ page }) => {
   await page.goto("/?webgl-off");
   await waitForExperience(page);
 
@@ -81,7 +90,7 @@ test("homepage is one ordered seven-project experience with honest contact UI", 
   const sectionOrder = await page.locator("main > section").evaluateAll((sections) =>
     sections.map((section) => section.id),
   );
-  expect(sectionOrder).toEqual(["home", "selected-work", "services", "process", "about", "contact"]);
+  expect(sectionOrder).toEqual(["home", "selected-work", "all-work", "services", "process", "about", "contact"]);
 
   const rows = page.locator("[data-project-index] > [data-project-row]");
   await expect(rows).toHaveCount(projectSlugs.length);
@@ -154,7 +163,7 @@ test("final contact gives Calendly priority while keeping WhatsApp easy to reach
 });
 
 test("first and last case studies expand inline without changing route", async ({ page }) => {
-  await page.goto("/?webgl-off#selected-work");
+  await page.goto("/?webgl-off#all-work");
   await waitForExperience(page);
 
   for (const slug of ["crav", "mccann-window"] as const) {
@@ -171,17 +180,17 @@ test("first and last case studies expand inline without changing route", async (
   await expect(page.locator('[data-project-panel="crav"]')).toHaveAttribute("inert", "");
 });
 
-test("all seven inline studies expose the requested capability systems", async ({ page }, testInfo) => {
+test("all eight inline studies expose the requested capability systems", async ({ page }, testInfo) => {
   test.skip(testInfo.project.name !== "desktop-chromium");
   test.setTimeout(90_000);
-  await page.goto("/?webgl-off#selected-work");
+  await page.goto("/?webgl-off#all-work");
   await waitForExperience(page);
 
   for (const slug of projectSlugs) {
     const panel = await openProject(page, slug);
     await expect(panel.locator("[data-project-capability]")).toHaveCount(capabilityCounts[slug]);
     await expect(
-      panel.locator("[data-project-capability].cursor-target"),
+      panel.locator("[data-project-capability]"),
     ).toHaveCount(capabilityCounts[slug]);
     await expect(page.locator("body")).toHaveAttribute("data-expanded-project", slug);
     await expect(page.locator('[data-expansion-state="open"]')).toHaveCount(1);
@@ -196,7 +205,7 @@ test("all seven inline studies expose the requested capability systems", async (
 
 test("rapid project requests settle on the latest study", async ({ page }, testInfo) => {
   test.skip(testInfo.project.name !== "desktop-chromium");
-  await page.goto("/?webgl-off#selected-work");
+  await page.goto("/?webgl-off#all-work");
   await waitForExperience(page);
 
   await page.locator('[data-project-expand="crav"]').click();
@@ -213,7 +222,7 @@ test("other cards and Halftone cover actions remain accessible while a project i
   page,
 }, testInfo) => {
   test.skip(testInfo.project.name !== "desktop-chromium");
-  await page.goto("/#selected-work");
+  await page.goto("/#all-work");
   await waitForExperience(page);
   await openProject(page, "crav");
 
@@ -242,6 +251,7 @@ test("other cards and Halftone cover actions remain accessible while a project i
     element.scrollIntoView({ block: "center" });
   });
   await page.waitForTimeout(500);
+  await revealCover(page, "zens-den");
   await nextCover.click();
   await expect(page.locator('[data-project-panel="crav"]')).toHaveAttribute(
     "data-expansion-state",
@@ -331,7 +341,7 @@ test("legacy project URLs return not found", async ({ page }) => {
 });
 
 test("collapsed details are isolated and keyboard controls restore focus", async ({ page }) => {
-  await page.goto("/?webgl-off#selected-work");
+  await page.goto("/?webgl-off#all-work");
   await waitForExperience(page);
 
   await expect(page.locator('[data-project-panel][aria-hidden="true"]')).toHaveCount(projectSlugs.length);
@@ -354,7 +364,7 @@ test("top close controls collapse CRAV, VORTEX, and ZEN'S DEN without residue", 
   page,
 }, testInfo) => {
   test.skip(testInfo.project.name !== "desktop-chromium");
-  await page.goto("/?webgl-off#selected-work");
+  await page.goto("/?webgl-off#all-work");
   await waitForExperience(page);
 
   for (const slug of ["crav", "vortex", "zens-den"] as const) {
@@ -382,20 +392,13 @@ test("top close controls collapse CRAV, VORTEX, and ZEN'S DEN without residue", 
     await expect(page.locator('[data-project-active="true"]')).toHaveCount(0);
     expect(await page.evaluate(() => window.scrollY)).toBeGreaterThan(200);
   }
-
-  const workLink = page.locator('[data-scroll-nav="work"]');
-  await workLink.hover();
-  await expect(page.locator("[data-target-cursor]")).toHaveAttribute(
-    "data-target-state",
-    "active",
-  );
 });
 
 test("Escape closes the active project and restores its Explore trigger", async ({
   page,
 }, testInfo) => {
   test.skip(testInfo.project.name !== "desktop-chromium");
-  await page.goto("/?webgl-off#selected-work");
+  await page.goto("/?webgl-off#all-work");
   await waitForExperience(page);
 
   const trigger = page.locator('[data-project-expand="vortex"]');
@@ -414,11 +417,11 @@ test("Escape closes the active project and restores its Explore trigger", async 
   );
 });
 
-test("every project cover uses its own viewport-scoped halftone reveal", async ({
+test("every project cover uses its own on-demand halftone reveal", async ({
   page,
 }, testInfo) => {
   test.skip(testInfo.project.name !== "desktop-chromium");
-  await page.goto("/#selected-work");
+  await page.goto("/#all-work");
   await waitForExperience(page);
 
   const media = page.locator("[data-project-halftone]");
@@ -436,6 +439,11 @@ test("every project cover uses its own viewport-scoped halftone reveal", async (
     const top = row.getBoundingClientRect().top + window.scrollY;
     window.scrollTo(0, Math.max(0, top - window.innerHeight * 0.16));
   });
+  // Idle covers hold no WebGL context; hovering the row creates one.
+  await page.waitForTimeout(600);
+  await expect(page.locator("[data-project-halftone] canvas")).toHaveCount(0);
+  await expect(cover).toHaveAttribute("data-halftone-state", "fallback");
+  await revealCover(page, "zens-den");
   await expect(cover).toHaveAttribute("data-halftone-state", "active");
   const canvas = cover.locator("canvas");
   await expect(canvas).toBeVisible();
@@ -445,21 +453,9 @@ test("every project cover uses its own viewport-scoped halftone reveal", async (
     await page.mouse.move(bounds.x + bounds.width / 2, bounds.y + bounds.height / 2);
     await page.waitForTimeout(500);
     await expect(canvas).toBeVisible();
-    await expect(page.locator("[data-target-cursor]")).toHaveAttribute(
-      "data-target-state",
-      "idle",
-    );
-    await expect(page.locator(".target-cursor-corner").first()).toHaveCSS(
-      "border-color",
-      "rgb(255, 255, 255)",
-    );
     await page.evaluate(() => window.scrollBy(0, 24));
     await page.waitForTimeout(260);
     await expect(canvas).toBeVisible();
-    await expect(page.locator("[data-target-cursor]")).toHaveAttribute(
-      "data-target-state",
-      "idle",
-    );
   }
 
   await openProject(page, "zens-den");
@@ -477,7 +473,7 @@ test("CRAV halftone cover opens the live site from the image", async ({
       body: "<!doctype html><title>CRAV Burgers</title>",
     });
   });
-  await page.goto("/#selected-work");
+  await page.goto("/#all-work");
   await waitForExperience(page);
 
   const cover = page.locator('[data-project-row="crav"] [data-project-halftone]');
@@ -486,6 +482,7 @@ test("CRAV halftone cover opens the live site from the image", async ({
     const top = row.getBoundingClientRect().top + window.scrollY;
     window.scrollTo(0, Math.max(0, top - window.innerHeight * 0.16));
   });
+  await revealCover(page, "crav");
   await expect(cover).toHaveAttribute("data-halftone-state", "active");
 
   const liveCover = page.locator('[data-project-card-live="crav"]');
@@ -494,6 +491,7 @@ test("CRAV halftone cover opens the live site from the image", async ({
   await expect(canvas).toBeVisible();
 
   const popupPromise = page.context().waitForEvent("page");
+  await revealCover(page, "crav");
   await canvas.click({ position: { x: 40, y: 40 } });
   const popup = await popupPromise;
   await popup.waitForLoadState("domcontentloaded");
@@ -505,7 +503,7 @@ test("a non-CRAV HalftoneReveal cover opens its inline project", async ({
   page,
 }, testInfo) => {
   test.skip(testInfo.project.name !== "desktop-chromium");
-  await page.goto("/#selected-work");
+  await page.goto("/#all-work");
   await waitForExperience(page);
 
   const slug = "zens-den";
@@ -519,6 +517,7 @@ test("a non-CRAV HalftoneReveal cover opens its inline project", async ({
   const coverAction = page.locator(`[data-project-card-expand="${slug}"]`);
   const canvas = coverAction.locator("canvas");
   await expect(coverAction).toBeVisible();
+  await revealCover(page, slug);
   await expect(canvas).toBeVisible();
   await canvas.click({ position: { x: 40, y: 40 } });
 
@@ -534,90 +533,111 @@ test("a non-CRAV HalftoneReveal cover opens its inline project", async ({
   await expect(coverAction).toBeFocused();
 });
 
-test("desktop projects form a scroll-driven sticky stack", async ({
+test("desktop project index is a compact list with hover-revealed covers", async ({
   page,
 }, testInfo) => {
   test.skip(testInfo.project.name === "mobile-chromium");
 
-  await page.goto("/");
+  await page.goto("/?webgl-off#all-work");
   await waitForExperience(page);
 
   const index = page.locator("[data-project-index]");
-  await expect(index).toHaveAttribute("data-scroll-driven", "stack");
+  await expect(index).toHaveAttribute("data-scroll-driven", "index");
 
-  const firstRow = page.locator('[data-project-row="crav"]');
-  await expect(firstRow).toHaveCSS("position", "sticky");
-  await expect(firstRow.locator(".project-row__cover img")).toBeVisible();
+  const firstRow = page.locator('[data-project-row="james-robbins"]');
+  await expect(firstRow).not.toHaveCSS("position", "sticky");
+  const cover = firstRow.locator(".project-row__cover");
+  await expect(cover).toHaveCSS("opacity", "0");
+  await firstRow.locator(".project-row__title").hover();
+  await expect(cover).toHaveCSS("opacity", "1");
+});
 
-  const summary = firstRow.locator(".project-row__summary");
-  const initialTransform = await summary.evaluate(
-    (element) => getComputedStyle(element).transform,
+test("work chapter falls back to a static intro without WebGL", async ({ page }) => {
+  await page.goto("/?webgl-off");
+  await waitForExperience(page);
+
+  const chapter = page.locator("#selected-work");
+  await expect(chapter).toHaveAttribute("data-mode", "static");
+  await expect(chapter.locator(".psx")).toHaveCount(0);
+  await expect(chapter.locator('a[href="#all-work"]')).toBeVisible();
+  await chapter.locator('a[href="#all-work"]').click();
+  await expect(page).toHaveURL(/#all-work$/);
+  await expectSectionInViewport(page, "#all-work");
+});
+
+test("case study requests from the work chapter open the matching index row", async ({ page }) => {
+  await page.goto("/?webgl-off");
+  await waitForExperience(page);
+
+  await page.evaluate(() => {
+    window.dispatchEvent(
+      new CustomEvent("portfolio:open-project", { detail: { slug: "james-robbins" } }),
+    );
+  });
+  const panel = page.locator('[data-project-panel="james-robbins"]');
+  await expect(panel).toHaveAttribute("data-expansion-state", "open");
+  await expect(page.locator('[data-project-expand="james-robbins"]')).toBeFocused();
+  await expectSectionInViewport(page, '[data-project-row="james-robbins"]');
+});
+
+test("WebGL work chapter pins a carousel of every project when supported", async ({
+  page,
+}, testInfo) => {
+  test.skip(testInfo.project.name !== "desktop-chromium");
+  await page.goto("/");
+  await waitForExperience(page);
+
+  const chapter = page.locator("#selected-work");
+  const mode = await chapter.getAttribute("data-mode");
+  test.skip(mode !== "engine", "WebGL is unavailable in this browser");
+
+  // Scroll into the carousel beat, where the project controls are shown.
+  await chapter.evaluate((element) => {
+    const span = (element as HTMLElement).offsetHeight - window.innerHeight;
+    window.dispatchEvent(
+      new CustomEvent("portfolio:scroll-to", {
+        detail: {
+          top: element.getBoundingClientRect().top + window.scrollY + span * 0.125,
+          immediate: true,
+        },
+      }),
+    );
+  });
+  await expect(chapter.locator(".psx")).toHaveAttribute("data-ready", "true", { timeout: 20_000 });
+  const heightInViewports = await chapter.evaluate(
+    (element) => (element as HTMLElement).offsetHeight / window.innerHeight,
   );
-  const rowTop = await firstRow.evaluate(
-    (element) => element.getBoundingClientRect().top + window.scrollY,
-  );
+  expect(heightInViewports).toBeGreaterThan(4);
 
-  await page.evaluate((top) => {
-    window.scrollTo(0, Math.max(0, top - window.innerHeight * 0.88));
-  }, rowTop);
-
-  await expect
-    .poll(() =>
-      summary.evaluate((element) => getComputedStyle(element).transform),
-    )
-    .not.toBe(initialTransform);
-
-  await page.evaluate((top) => {
-    window.scrollTo(0, Math.max(0, top - window.innerHeight * 0.2));
-  }, rowTop);
-  await expect(firstRow).toHaveAttribute("data-project-scroll-active", "true");
+  await expect(chapter.locator(".psx-count span").first()).toHaveText(/^01 \/ 08$/);
+  await page.getByRole("button", { name: "Next project" }).click();
+  await expect(chapter.locator(".psx-count span").first()).toHaveText(/^02 \/ 08$/);
+  await expect(page.locator("html")).toHaveAttribute("data-header-tone", "invert");
 });
 
 test("reduced motion keeps the hero static and inline work usable", async ({
   page,
 }) => {
   await page.emulateMedia({ reducedMotion: "reduce" });
-  await page.goto("/#selected-work");
+  await page.goto("/#all-work");
   await waitForExperience(page);
 
   const visual = page.locator("[data-hero-visual]");
   await expect(visual).toHaveAttribute("data-hero-visual-state", /ready|fallback/);
   await expect(visual).toHaveAttribute("data-motion-profile", "static");
-  await expect(visual).toHaveAttribute("data-roll-state", "static");
   await expect(visual).toHaveAttribute("data-pointer-state", "disabled");
   await expect(page.locator("[data-target-cursor]")).toHaveCount(0);
-  await expect(page.locator("body")).not.toHaveClass(/target-cursor-active/);
-  const reducedName = page.locator(".hero__title-name");
-  await expect(reducedName).toHaveAttribute("data-color-reveal", "disabled");
-  expect(
-    await reducedName.evaluate(
-      (element) => getComputedStyle(element, "::after").display,
-    ),
-  ).toBe("none");
-  await expect(page.locator("canvas, .webgl-stage, [data-webgl-state]")).toHaveCount(
-    0,
-  );
-
-  await expect(page.locator("[data-hero-cylinder], [data-hero-panel]")).toHaveCount(
-    0,
-  );
-  await expect(page.locator("[data-hero-marquee-segment]")).toHaveCount(5);
-  await expect(page.locator("[data-marquee-group]")).toHaveCount(2);
-
-  const track = page.locator("[data-hero-marquee-track]");
-  const firstTransform = await track.evaluate(
-    (element) => getComputedStyle(element).transform,
-  );
-  await page.waitForTimeout(500);
-  expect(
-    await track.evaluate((element) => getComputedStyle(element).transform),
-  ).toBe(firstTransform);
+  // Reduced motion: the glass A is the still poster; no WebGL anywhere in the hero.
+  await expect(page.locator("[data-hero]")).toHaveAttribute("data-hero-glass", "poster");
+  await expect(page.locator("[data-hero] canvas, .hero-glass-overlay")).toHaveCount(0);
+  await expect(page.locator("[data-hero-glass-poster] img")).toBeVisible();
+  await expect(page.locator("[data-hero-marquee], [data-marquee-group]")).toHaveCount(0);
 
   await openProject(page, "prodwb");
   await expect(page.locator('[data-project-panel="prodwb"]')).toBeVisible();
 });
 
-test("readable hero, lightweight curved marquee, and motion adapt to pointer capability", async ({
+test("readable hero without marquee, cursor glow or custom cursor", async ({
   page,
 }, testInfo) => {
   const mobile = testInfo.project.name === "mobile-chromium";
@@ -638,12 +658,10 @@ test("readable hero, lightweight curved marquee, and motion adapt to pointer cap
       name: /Hi, I'm.*Abdullah/i,
     }),
   ).toHaveCount(1);
+  // The name is real text: the glass A keeps a visually hidden "A" in its slot.
   const name = page.locator(".hero__title-name");
-  await expect(name).toHaveAttribute("aria-label", "Abdullah");
-  await expect(name.locator(".reveal-text__inner")).toHaveAttribute(
-    "aria-hidden",
-    "true",
-  );
+  expect((await name.textContent())?.trim()).toBe("Abdullah");
+  await expect(name.locator(".sr-only")).toHaveText("A");
 
   expect(
     await page.evaluate(() => {
@@ -651,8 +669,9 @@ test("readable hero, lightweight curved marquee, and motion adapt to pointer cap
       return target.__heroPhases;
     }),
   ).toEqual([
+    // The glass A leaves the loader first and lands in the name as it rises.
+    "glass",
     "navigation",
-    "screen",
     "title",
     "avatar",
     "rolling",
@@ -663,55 +682,40 @@ test("readable hero, lightweight curved marquee, and motion adapt to pointer cap
   const visual = page.locator("[data-hero-visual]");
   await expect(visual).toHaveAttribute("aria-hidden", "true");
   await expect(visual).toHaveAttribute("data-hero-visual-state", "ready");
-  await expect(page.locator("canvas, .webgl-stage, [data-webgl-state]")).toHaveCount(
-    0,
-  );
-  await expect(page.locator("[data-hero-cylinder], [data-hero-panel]")).toHaveCount(
-    0,
-  );
+  await expect(visual).toHaveAttribute("data-motion-profile", "animated");
+  // The glass A renders live in one hero canvas (or, if WebGL is slow to start, as the poster).
+  const hero = page.locator("[data-hero]");
+  await expect(hero).toHaveAttribute("data-hero-glass", /^(live|poster)$/);
+  const glassLive = (await hero.getAttribute("data-hero-glass")) === "live";
+  await expect(page.locator("[data-hero] canvas.hero-glass__canvas")).toHaveCount(glassLive ? 1 : 0);
+  await expect(page.locator("[data-hero] canvas")).toHaveCount(glassLive ? 1 : 0);
 
-  const marquee = page.locator("[data-hero-marquee]");
-  await expect(marquee).toBeVisible();
-  const segments = marquee.locator("[data-hero-marquee-segment]");
-  await expect(segments).toHaveCount(5);
+  // Removed on request: the text marquee, the cursor glow on the name and the custom cursor.
+  await expect(
+    page.locator("[data-hero-marquee], [data-marquee-group], .hero-screen"),
+  ).toHaveCount(0);
+  await expect(page.getByText(/CREATIVE DEVELOPMENT/i)).toHaveCount(0);
   expect(
-    await segments.evaluateAll((elements) =>
-      elements.map((element) =>
-        element.getAttribute("data-hero-marquee-segment"),
-      ),
-    ),
-  ).toEqual(["far-left", "left", "center", "right", "far-right"]);
-
-  const groups = marquee.locator("[data-marquee-group]");
-  await expect(groups).toHaveCount(2);
-  const groupCopy = await groups.allInnerTexts();
-  expect(groupCopy[0].replace(/\s+/g, " ").trim()).toBe(
-    groupCopy[1].replace(/\s+/g, " ").trim(),
-  );
-  expect(groupCopy[0]).toMatch(/CREATIVE DEVELOPMENT/i);
-  expect(groupCopy[0]).toMatch(/E-COMMERCE/i);
-  expect(groupCopy[0]).toMatch(/AI-POWERED WEBSITES/i);
-  expect(groupCopy[0]).toMatch(/FRONTEND\s*→\s*BACKEND/i);
-
-  const track = marquee.locator("[data-hero-marquee-track]");
-  await expect(track).toHaveCSS("will-change", "transform");
+    await name.evaluate((element) => getComputedStyle(element, "::after").content),
+  ).toMatch(/^(none|normal)$/);
+  await expect(name).not.toHaveAttribute("data-color-reveal", /.*/);
+  await expect(page.locator("[data-target-cursor], .target-cursor-wrapper")).toHaveCount(0);
+  await expect(page.locator(".cursor-target")).toHaveCount(0);
+  await expect(page.locator("body")).not.toHaveClass(/target-cursor-active/);
   expect(
-    await marquee.locator("*").evaluateAll((elements) =>
-      elements
-        .filter((element) =>
-          getComputedStyle(element).willChange
-            .split(",")
-            .map((property) => property.trim())
-            .includes("transform"),
-        )
-        .map((element) => element.getAttribute("data-hero-marquee-track")),
-    ),
-  ).toEqual(["true"]);
+    await page.locator("body").evaluate((element) => getComputedStyle(element).cursor),
+  ).not.toBe("none");
+
+  // Only the first A is glass; the rest of the word stays solid type.
+  await expect(name.locator("[data-hero-glass-box]")).toHaveCount(1);
+  await expect(name.locator("[data-hero-glass-box]")).toBeVisible();
+  await expect(page.locator("[data-hero-prism-a], [data-hero-prism]")).toHaveCount(0);
+  await expect(name.locator(".hero__name-rest")).toHaveCSS("color", "rgb(16, 16, 16)");
 
   const avatar = page.locator("[data-hero-avatar-image]");
   await expect(avatar).toBeVisible();
-  await expect(avatar).toHaveAttribute("width", "636");
-  await expect(avatar).toHaveAttribute("height", "1604");
+  await expect(avatar).toHaveAttribute("width", "790");
+  await expect(avatar).toHaveAttribute("height", "1852");
   const avatarState = await avatar.evaluate((image: HTMLImageElement) => ({
     complete: image.complete,
     naturalWidth: image.naturalWidth,
@@ -722,34 +726,31 @@ test("readable hero, lightweight curved marquee, and motion adapt to pointer cap
   expect(avatarState.naturalWidth).toBeGreaterThan(0);
   expect(
     avatarState.naturalWidth / avatarState.naturalHeight,
-  ).toBeCloseTo(636 / 1604, 2);
+  ).toBeCloseTo(790 / 1852, 2);
   expect(avatarState.objectFit).toBe("contain");
 
   const geometry = await page.evaluate(() => {
     const hero = document.querySelector<HTMLElement>("[data-hero]")!;
-    const screen = document.querySelector<HTMLElement>(".hero-screen");
     const intro = document.querySelector<HTMLElement>(".hero__title-intro")!;
     const name = document.querySelector<HTMLElement>(".hero__title-name")!;
-    const title = document.querySelector<HTMLElement>(".hero__title");
+    const rest = document.querySelector<HTMLElement>(".hero__name-rest")!;
+    const layer = document.querySelector<HTMLElement>(".hero-visual");
     const avatarRoot = document.querySelector<HTMLElement>(".hero__avatar");
     const support = document.querySelector<HTMLElement>(".hero__footer > p")!;
     const actions = document.querySelector<HTMLElement>(".hero__actions")!;
     const heroBounds = hero.getBoundingClientRect();
-    const screenBounds = screen?.getBoundingClientRect();
     const introBounds = intro.getBoundingClientRect();
     const nameBounds = name.getBoundingClientRect();
+    const restBounds = rest.getBoundingClientRect();
     const avatarBounds = avatarRoot?.getBoundingClientRect();
     const supportBounds = support.getBoundingClientRect();
     const actionsBounds = actions.getBoundingClientRect();
     const intersectionArea = (a: DOMRect, b: DOMRect) =>
       Math.max(0, Math.min(a.right, b.right) - Math.max(a.left, b.left)) *
       Math.max(0, Math.min(a.bottom, b.bottom) - Math.max(a.top, b.top));
-    const nameArea = Math.max(nameBounds.width * nameBounds.height, 1);
+    const restArea = Math.max(restBounds.width * restBounds.height, 1);
     return {
-      heroWidth: heroBounds.width,
-      heroHeight: heroBounds.height,
-      screen: Number(getComputedStyle(screen!).zIndex),
-      title: Number(getComputedStyle(title!).zIndex),
+      layer: Number(getComputedStyle(layer!).zIndex),
       avatar: Number(getComputedStyle(avatarRoot!).zIndex),
       introWidth: introBounds.width,
       introFontSize: Number.parseFloat(getComputedStyle(intro).fontSize),
@@ -760,13 +761,9 @@ test("readable hero, lightweight curved marquee, and motion adapt to pointer cap
         nameBounds.right <= heroBounds.right + 1 &&
         nameBounds.top >= heroBounds.top - 1 &&
         nameBounds.bottom <= heroBounds.bottom + 1,
-      screenWidth: screenBounds?.width ?? 0,
-      screenHeight: screenBounds?.height ?? 0,
-      screenNameOverlapRatio: screenBounds
-        ? intersectionArea(screenBounds, nameBounds) / nameArea
-        : 1,
+      // The avatar leans on the glass A; it must not cover "BDULLAH".
       avatarNameOverlapRatio: avatarBounds
-        ? intersectionArea(avatarBounds, nameBounds) / nameArea
+        ? intersectionArea(avatarBounds, restBounds) / restArea
         : 1,
       supportAvatarOverlap: avatarBounds
         ? intersectionArea(supportBounds, avatarBounds)
@@ -776,27 +773,14 @@ test("readable hero, lightweight curved marquee, and motion adapt to pointer cap
         : 1,
     };
   });
-  expect(geometry.screen).toBeLessThan(geometry.title);
-  expect(geometry.title).toBeLessThan(geometry.avatar);
+  // Avatar above the glass layer, so he leans in front of the A.
+  expect(geometry.layer).toBeLessThan(geometry.avatar);
   expect(geometry.nameInsideHero).toBe(true);
   expect(geometry.nameWidth).toBeGreaterThan(geometry.introWidth * 1.8);
   expect(geometry.nameFontSize).toBeGreaterThan(geometry.introFontSize * 1.5);
-  expect(geometry.screenNameOverlapRatio).toBe(0);
-  expect(geometry.avatarNameOverlapRatio).toBeLessThanOrEqual(0.15);
+  expect(geometry.avatarNameOverlapRatio).toBeLessThanOrEqual(0.04);
   expect(geometry.supportAvatarOverlap).toBe(0);
   expect(geometry.actionsAvatarOverlap).toBe(0);
-  expect(geometry.screenHeight / geometry.heroHeight).toBeLessThan(0.26);
-
-  if (!mobile) {
-    expect(geometry.screenWidth).toBeGreaterThanOrEqual(
-      geometry.heroWidth * 0.55 - 1,
-    );
-    expect(geometry.screenWidth).toBeLessThanOrEqual(
-      geometry.heroWidth * 0.7 + 1,
-    );
-    expect(geometry.screenHeight).toBeGreaterThanOrEqual(107);
-    expect(geometry.screenHeight).toBeLessThanOrEqual(145);
-  }
 
   await expectExternal(
     page.locator("[data-hero]").getByRole("link", { name: /WhatsApp me/i }),
@@ -807,54 +791,13 @@ test("readable hero, lightweight curved marquee, and motion adapt to pointer cap
   ).toHaveAttribute("href", "#selected-work");
 
   if (mobile) {
-    await expect(visual).toHaveAttribute("data-motion-profile", "mobile");
     await expect(visual).toHaveAttribute("data-pointer-state", "disabled");
-    await expect(name).toHaveAttribute("data-color-reveal", "disabled");
-    expect(
-      await name.evaluate(
-        (element) => getComputedStyle(element, "::after").display,
-      ),
-    ).toBe("none");
-  } else {
-    await expect(visual).toHaveAttribute("data-motion-profile", "desktop");
-    await expect(name).toHaveAttribute("data-color-reveal", "idle");
-    const revealStyle = await name.evaluate((element) => {
-      const style = getComputedStyle(element);
-      const pseudo = getComputedStyle(element, "::after");
-      return {
-        radius: Number.parseFloat(
-          style.getPropertyValue("--hero-reveal-radius"),
-        ),
-        mask:
-          pseudo.maskImage || pseudo.getPropertyValue("-webkit-mask-image"),
-        background: pseudo.backgroundImage,
-      };
-    });
-    expect(revealStyle.radius).toBeGreaterThanOrEqual(70);
-    expect(revealStyle.radius).toBeLessThanOrEqual(110);
-    expect(revealStyle.mask).toContain("radial-gradient");
-    expect(revealStyle.background).toContain("linear-gradient");
+    return;
   }
+  if (!glassLive) return;
 
-  await expect(visual).toHaveAttribute("data-roll-state", "running");
-  const firstTransform = await track.evaluate(
-    (element) => getComputedStyle(element).transform,
-  );
-  const firstSegmentTransforms = await segments.evaluateAll((elements) =>
-    elements.map((element) => getComputedStyle(element).transform),
-  );
-  await page.waitForTimeout(700);
-  expect(
-    await track.evaluate((element) => getComputedStyle(element).transform),
-  ).not.toBe(firstTransform);
-  expect(
-    await segments.evaluateAll((elements) =>
-      elements.map((element) => getComputedStyle(element).transform),
-    ),
-  ).toEqual(firstSegmentTransforms);
-
-  if (mobile) return;
-
+  // The pointer tilts the glass and shifts the avatar with it (same frame, so the lean holds).
+  await expect(visual).toHaveAttribute("data-pointer-state", "idle");
   const heroBounds = await page.locator("[data-hero]").boundingBox();
   expect(heroBounds).not.toBeNull();
   if (heroBounds) {
@@ -865,49 +808,63 @@ test("readable hero, lightweight curved marquee, and motion adapt to pointer cap
     );
   }
   await expect(visual).toHaveAttribute("data-pointer-state", "active");
-  await expect(name).toHaveAttribute("data-color-reveal", "active");
   await expect
     .poll(() =>
-      name.evaluate((element) =>
-        Number.parseFloat(
-          getComputedStyle(element).getPropertyValue(
-            "--hero-reveal-opacity",
-          ),
-        ),
-      ),
+      page
+        .locator("[data-hero-avatar-parallax]")
+        .evaluate((element) => getComputedStyle(element).transform),
     )
-    .toBeGreaterThan(0.9);
-  await page.evaluate(() => {
-    window.dispatchEvent(new PointerEvent("pointerleave"));
-  });
-  await expect(visual).toHaveAttribute("data-pointer-state", "settling");
-  await expect(name).toHaveAttribute("data-color-reveal", "settling");
-  await expect
-    .poll(() => visual.getAttribute("data-pointer-state"))
-    .toBe("idle");
-  await expect(name).toHaveAttribute("data-color-reveal", "idle");
-  await expect
-    .poll(() =>
-      name.evaluate((element) =>
-        Number.parseFloat(
-          getComputedStyle(element).getPropertyValue(
-            "--hero-reveal-opacity",
-          ),
-        ),
-      ),
-    )
-    .toBeLessThan(0.05);
+    .not.toBe("none");
+  await page.locator("[data-hero]").dispatchEvent("pointerleave");
+  await expect(visual).toHaveAttribute("data-pointer-state", "idle");
+});
 
-  await page.evaluate(() => window.scrollTo(0, document.body.scrollHeight));
-  await expect(visual).toHaveAttribute("data-roll-state", "paused");
-  await page.evaluate(() => window.scrollTo(0, 0));
-  await expect(visual).toHaveAttribute("data-roll-state", "running");
+test("glass A holds its slot, lifts out on scroll and hands over to the work chapter", async ({ page }, testInfo) => {
+  test.skip(testInfo.project.name !== "desktop-chromium");
+  await page.addInitScript(() => {
+    const target = window as typeof window & { __cls?: number };
+    target.__cls = 0;
+    new PerformanceObserver((list) => {
+      for (const entry of list.getEntries() as Array<PerformanceEntry & { value: number; hadRecentInput: boolean }>) {
+        if (!entry.hadRecentInput) target.__cls = (target.__cls ?? 0) + entry.value;
+      }
+    }).observe({ type: "layout-shift", buffered: true });
+  });
+  await page.goto("/");
+  await waitForExperience(page);
+  const hero = page.locator("[data-hero]");
+  test.skip((await hero.getAttribute("data-hero-glass")) !== "live", "WebGL unavailable: the poster path is covered elsewhere");
+
+  // The slot is reserved in the HTML, so nothing shifts while the glass loads.
+  expect(await page.evaluate(() => (window as typeof window & { __cls?: number }).__cls ?? 0)).toBeLessThan(0.01);
+  await expect(page.locator("[data-hero] canvas.hero-glass__canvas")).toHaveCount(1);
+
+  const heroHeight = await hero.evaluate((element) => (element as HTMLElement).offsetHeight);
+  const scrollTo = (top: number) =>
+    page.evaluate((value) => {
+      window.dispatchEvent(new CustomEvent("portfolio:scroll-to", { detail: { top: value, immediate: true } }));
+    }, top);
+
+  await expect(page.locator(".work-chapter")).toHaveAttribute("data-mode", "engine", { timeout: 20_000 });
+  // Lifted clear of the word: the A now flies above the page.
+  await scrollTo(Math.round(heroHeight * 0.6));
+  await expect(page.locator(".hero-glass-overlay canvas")).toHaveCount(1);
+  await expect(page.locator("[data-hero] canvas")).toHaveCount(0);
+
+  // Past the hand-over the chapter's own A has taken over; the hero's canvas is hidden.
+  await scrollTo(Math.round(heroHeight * 1.5));
+  await expect(page.locator(".hero-glass-overlay canvas")).toHaveCSS("visibility", "hidden");
+
+  // Back at the top the A is in its slot again, beneath the avatar.
+  await scrollTo(0);
+  await expect(page.locator("[data-hero] canvas.hero-glass__canvas")).toHaveCount(1);
+  await expect(page.locator("[data-hero] canvas.hero-glass__canvas")).toHaveCSS("visibility", "visible");
 });
 
 test("failed avatar media cannot trap the loader", async ({ page }, testInfo) => {
   test.skip(testInfo.project.name !== "desktop-chromium");
   await page.route("**/*", async (route) => {
-    if (route.request().url().includes("abdullah-avatar.webp")) {
+    if (route.request().url().includes("abdullah-lean.webp")) {
       await route.abort();
     } else {
       await route.continue();
@@ -922,7 +879,7 @@ test("failed avatar media cannot trap the loader", async ({ page }, testInfo) =>
 });
 test("mobile keeps direct navigation, removes the cursor, and expands in place", async ({ page }, testInfo) => {
   test.skip(testInfo.project.name !== "mobile-chromium");
-  await page.goto("/?webgl-off#selected-work");
+  await page.goto("/?webgl-off#all-work");
   await waitForExperience(page);
   await expect(page.locator("[data-target-cursor]")).toHaveCount(0);
   await expect(page.locator("body")).not.toHaveClass(/target-cursor-active/);
@@ -955,7 +912,7 @@ test("mobile keeps direct navigation, removes the cursor, and expands in place",
 
 test("coarse pointers keep all project covers as static original images", async ({ page }, testInfo) => {
   test.skip(testInfo.project.name !== "mobile-chromium");
-  await page.goto("/#selected-work");
+  await page.goto("/#all-work");
   await waitForExperience(page);
 
   await expect(page.locator('[data-project-halftone][data-halftone-state="fallback"]')).toHaveCount(projectSlugs.length);
@@ -976,7 +933,7 @@ test("supported viewport matrix has no horizontal overflow with a study open", a
     [1920, 1080],
   ] as const;
 
-  await page.goto("/?webgl-off#selected-work");
+  await page.goto("/?webgl-off#all-work");
   await waitForExperience(page);
   await openProject(page, "liberty-landscapes");
 
@@ -987,14 +944,12 @@ test("supported viewport matrix has no horizontal overflow with a study open", a
     const heroGeometry = await page.evaluate(() => {
       const hero = document.querySelector<HTMLElement>("[data-hero]")!;
       const avatar = document.querySelector<HTMLElement>(".hero__avatar")!;
-      const screen = document.querySelector<HTMLElement>(".hero-screen")!;
       const title = document.querySelector<HTMLElement>(".hero__title")!;
       const intro = document.querySelector<HTMLElement>(".hero__title-intro")!;
       const name = document.querySelector<HTMLElement>(".hero__title-name")!;
       const footer = document.querySelector<HTMLElement>(".hero__footer")!;
       const heroBounds = hero.getBoundingClientRect();
       const avatarBounds = avatar.getBoundingClientRect();
-      const screenBounds = screen.getBoundingClientRect();
       const titleBounds = title.getBoundingClientRect();
       const introBounds = intro.getBoundingClientRect();
       const nameBounds = name.getBoundingClientRect();
@@ -1002,30 +957,29 @@ test("supported viewport matrix has no horizontal overflow with a study open", a
       const intersectionArea = (a: DOMRect, b: DOMRect) =>
         Math.max(0, Math.min(a.right, b.right) - Math.max(a.left, b.left)) *
         Math.max(0, Math.min(a.bottom, b.bottom) - Math.max(a.top, b.top));
-      const nameArea = Math.max(nameBounds.width * nameBounds.height, 1);
+      const rest = document.querySelector<HTMLElement>(".hero__name-rest")!.getBoundingClientRect();
+      const restArea = Math.max(rest.width * rest.height, 1);
       return {
+        avatarFooterOverlap: intersectionArea(avatarBounds, footerBounds),
         heroTop: heroBounds.top,
         heroBottom: heroBounds.bottom,
         heroHeight: heroBounds.height,
         avatarTop: avatarBounds.top,
         avatarBottom: avatarBounds.bottom,
         avatarCenter: avatarBounds.left + avatarBounds.width / 2,
-        screenWidth: screenBounds.width,
-        screenHeight: screenBounds.height,
         introWidth: introBounds.width,
         nameWidth: nameBounds.width,
         titleBottom: titleBounds.bottom,
         footerTop: footerBounds.top,
-        screenAvatarOverlap: intersectionArea(screenBounds, avatarBounds),
-        screenNameOverlapRatio:
-          intersectionArea(screenBounds, nameBounds) / nameArea,
-        avatarNameOverlapRatio:
-          intersectionArea(avatarBounds, nameBounds) / nameArea,
+        avatarNameOverlapRatio: intersectionArea(avatarBounds, rest) / restArea,
+        nameLeft: nameBounds.left,
+        nameRight: nameBounds.right,
       };
     });
-    expect(Math.abs(heroGeometry.avatarCenter - width / 2)).toBeLessThanOrEqual(
-      width * 0.02,
-    );
+    // The whole name (glass A included) stays on screen at every size.
+    expect(heroGeometry.nameLeft).toBeGreaterThanOrEqual(0);
+    expect(heroGeometry.nameRight).toBeLessThanOrEqual(width);
+    expect(heroGeometry.avatarFooterOverlap).toBe(0);
     expect(heroGeometry.avatarTop).toBeGreaterThanOrEqual(
       heroGeometry.heroTop - 1,
     );
@@ -1036,25 +990,7 @@ test("supported viewport matrix has no horizontal overflow with a study open", a
     expect(heroGeometry.nameWidth).toBeGreaterThan(
       heroGeometry.introWidth * 1.8,
     );
-    expect(heroGeometry.screenNameOverlapRatio).toBe(0);
-    expect(heroGeometry.avatarNameOverlapRatio).toBeLessThanOrEqual(0.15);
-    expect(heroGeometry.screenAvatarOverlap).toBeGreaterThan(0);
-    expect(heroGeometry.screenHeight / heroGeometry.heroHeight).toBeLessThan(
-      0.26,
-    );
-
-    if (width >= 1024) {
-      expect(heroGeometry.screenWidth).toBeGreaterThanOrEqual(width * 0.55 - 1);
-      expect(heroGeometry.screenWidth).toBeLessThanOrEqual(width * 0.7 + 1);
-      expect(heroGeometry.screenHeight).toBeGreaterThanOrEqual(107);
-      expect(heroGeometry.screenHeight).toBeLessThanOrEqual(145);
-    } else if (width >= 768) {
-      expect(heroGeometry.screenWidth).toBeGreaterThanOrEqual(width * 0.72);
-      expect(heroGeometry.screenWidth).toBeLessThanOrEqual(width * 0.76);
-    } else {
-      expect(heroGeometry.screenWidth).toBeGreaterThanOrEqual(width * 0.86);
-      expect(heroGeometry.screenWidth).toBeLessThanOrEqual(width * 0.92);
-    }
+    expect(heroGeometry.avatarNameOverlapRatio).toBeLessThanOrEqual(0.04);
     await expect
       .poll(() => page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth + 1))
       .toBe(true);
@@ -1062,414 +998,6 @@ test("supported viewport matrix has no horizontal overflow with a study open", a
       .poll(() => page.locator(".site-header").evaluate((header) => header.getBoundingClientRect().right <= window.innerWidth + 1))
       .toBe(true);
   }
-});
-
-test("fine-pointer target cursor stays responsive and frames logical targets", async ({ page }, testInfo) => {
-  test.skip(testInfo.project.name !== "desktop-chromium");
-  await page.goto("/?webgl-off#selected-work");
-  await waitForExperience(page);
-
-  const cursor = page.locator("[data-target-cursor]");
-  await expect(cursor).toHaveCount(1);
-  await expect(cursor).toBeAttached();
-  await expect(cursor.locator(".target-cursor-dot")).toBeVisible();
-  await expect(page.locator("body")).toHaveClass(/target-cursor-active/);
-  expect(
-    await page.locator("body").evaluate((element) => getComputedStyle(element).cursor),
-  ).toBe("none");
-  expect(
-    await page
-      .locator('[data-scroll-nav="work"]')
-      .evaluate((element) => getComputedStyle(element).cursor),
-  ).toBe("none");
-  await expect(page.locator(".project-row__summary.cursor-target")).toHaveCount(0);
-  await expect(page.locator(".service-row.cursor-target")).toHaveCount(5);
-  await expect(page.locator(".process-row.cursor-target")).toHaveCount(4);
-  await expect(page.locator(".service-row .cursor-target")).toHaveCount(0);
-  await expect(page.locator(".cursor-target .cursor-target")).toHaveCount(0);
-
-  await page.mouse.move(80, 120);
-  await page.waitForTimeout(30);
-  await page.mouse.move(900, 420);
-  await page.waitForTimeout(25);
-  const first = await cursor.evaluate((element) => {
-    const bounds = element.getBoundingClientRect();
-    return { x: bounds.left + bounds.width / 2, y: bounds.top + bounds.height / 2 };
-  });
-  expect(Math.abs(900 - first.x)).toBeLessThan(260);
-  expect(Math.abs(420 - first.y)).toBeLessThan(120);
-  await page.waitForTimeout(120);
-  const settled = await cursor.evaluate((element) => {
-    const bounds = element.getBoundingClientRect();
-    return { x: bounds.left + bounds.width / 2, y: bounds.top + bounds.height / 2, transform: getComputedStyle(element).transform };
-  });
-  expect(Math.abs(900 - settled.x)).toBeLessThanOrEqual(Math.abs(900 - first.x));
-  expect(Math.abs(420 - settled.y)).toBeLessThanOrEqual(Math.abs(420 - first.y));
-  expect(Math.abs(900 - settled.x)).toBeLessThan(1);
-  expect(Math.abs(420 - settled.y)).toBeLessThan(1);
-  expect(settled.transform).not.toContain("NaN");
-  await expect(cursor).toHaveCSS("mix-blend-mode", "difference");
-
-  await page.locator(".section-heading--work").hover();
-  await expect(cursor).toHaveAttribute("data-target-state", "idle");
-  await page.waitForTimeout(240);
-  const cornerTrajectory = await page.evaluate(async () => {
-    const cursorElement = document.querySelector<HTMLElement>("[data-target-cursor]")!;
-    const target = document.querySelector<HTMLElement>(".service-row")!;
-    const idleSurface = document.querySelector<HTMLElement>(".section-heading--work")!;
-    const corners = Array.from(
-      document.querySelectorAll<HTMLElement>(".target-cursor-corner"),
-    );
-    const sleep = (duration: number) =>
-      new Promise((resolve) => window.setTimeout(resolve, duration));
-    const readCorners = () =>
-      corners.map((corner) => {
-        const bounds = corner.getBoundingClientRect();
-        return { left: bounds.left, top: bounds.top, right: bounds.right, bottom: bounds.bottom };
-      });
-    const readExtent = (positions: ReturnType<typeof readCorners>) => ({
-      width: Math.max(...positions.map((position) => position.right)) -
-        Math.min(...positions.map((position) => position.left)),
-      height: Math.max(...positions.map((position) => position.bottom)) -
-        Math.min(...positions.map((position) => position.top)),
-    });
-    const distance = (
-      from: { left: number; top: number },
-      to: { left: number; top: number },
-    ) => Math.hypot(from.left - to.left, from.top - to.top);
-
-    const targetBounds = target.getBoundingClientRect();
-    const expected = [
-      { left: targetBounds.left - 3, top: targetBounds.top - 3 },
-      { left: targetBounds.right + 3 - 12, top: targetBounds.top - 3 },
-      { left: targetBounds.right + 3 - 12, top: targetBounds.bottom + 3 - 12 },
-      { left: targetBounds.left - 3, top: targetBounds.bottom + 3 - 12 },
-    ];
-    const start = readCorners();
-    target.dispatchEvent(new PointerEvent("pointerover", { bubbles: true }));
-    await sleep(65);
-    const middle = readCorners();
-    await sleep(210);
-    const end = readCorners();
-    const activeExtent = readExtent(end);
-
-    target.dispatchEvent(
-      new PointerEvent("pointerout", {
-        bubbles: true,
-        relatedTarget: idleSurface,
-      }),
-    );
-    await sleep(65);
-    const collapsingExtent = readExtent(readCorners());
-    await sleep(210);
-    const collapsedExtent = readExtent(readCorners());
-
-    return {
-      state: cursorElement.dataset.targetState,
-      corners: expected.map((destination, index) => ({
-        total: distance(start[index], destination),
-        travelled: distance(start[index], middle[index]),
-        remaining: distance(middle[index], destination),
-        final: distance(end[index], destination),
-      })),
-      activeExtent,
-      collapsingExtent,
-      collapsedExtent,
-    };
-  });
-  expect(cornerTrajectory.state).toBe("idle");
-  for (const corner of cornerTrajectory.corners) {
-    expect(corner.total).toBeGreaterThan(40);
-    expect(corner.travelled).toBeGreaterThan(8);
-    expect(corner.remaining).toBeLessThan(corner.total * 0.75);
-    expect(corner.final).toBeLessThan(6);
-  }
-  expect(cornerTrajectory.collapsingExtent.width).toBeLessThan(
-    cornerTrajectory.activeExtent.width,
-  );
-  expect(cornerTrajectory.collapsingExtent.height).toBeLessThan(
-    cornerTrajectory.activeExtent.height,
-  );
-  expect(cornerTrajectory.collapsedExtent.width).toBeLessThan(55);
-  expect(cornerTrajectory.collapsedExtent.height).toBeLessThan(55);
-
-  const pointerHotPathMs = await page.evaluate(() => {
-    const startedAt = performance.now();
-    for (let index = 0; index < 240; index += 1) {
-      window.dispatchEvent(
-        new PointerEvent("pointermove", {
-          clientX: 100 + (index % 100) * 10,
-          clientY: 100 + (index % 50) * 8,
-        }),
-      );
-    }
-    return performance.now() - startedAt;
-  });
-  expect(pointerHotPathMs).toBeLessThan(50);
-
-  const workLink = page.locator('[data-scroll-nav="work"]');
-  await workLink.hover();
-  await expect(cursor).toHaveAttribute("data-target-state", "active");
-  await expect(page.locator(".target-cursor-corner").first()).toHaveCSS(
-    "border-color",
-    "rgb(180, 151, 207)",
-  );
-  await page.waitForTimeout(100);
-  const frame = await page.evaluate(() => {
-    const target = document.querySelector<HTMLElement>('[data-scroll-nav="work"]')!;
-    const corners = Array.from(
-      document.querySelectorAll<HTMLElement>(".target-cursor-corner"),
-    );
-    const targetBounds = target.getBoundingClientRect();
-    const cornerBounds = corners.map((corner) => corner.getBoundingClientRect());
-    return {
-      target: {
-        left: targetBounds.left,
-        top: targetBounds.top,
-        right: targetBounds.right,
-        bottom: targetBounds.bottom,
-      },
-      tl: {
-        left: cornerBounds[0].left,
-        top: cornerBounds[0].top,
-      },
-      br: {
-        right: cornerBounds[2].right,
-        bottom: cornerBounds[2].bottom,
-      },
-    };
-  });
-  expect(frame.tl.left).toBeLessThanOrEqual(frame.target.left + 4);
-  expect(frame.tl.top).toBeLessThanOrEqual(frame.target.top + 4);
-  expect(frame.br.right).toBeGreaterThanOrEqual(frame.target.right - 4);
-  expect(frame.br.bottom).toBeGreaterThanOrEqual(frame.target.bottom - 4);
-
-  await page.evaluate(() => {
-    const trackedWindow = window as typeof window & {
-      __targetCursorObserver?: MutationObserver;
-      __targetCursorStateChanges?: (string | null)[];
-    };
-    const cursorElement = document.querySelector<HTMLElement>("[data-target-cursor]")!;
-    trackedWindow.__targetCursorStateChanges = [];
-    trackedWindow.__targetCursorObserver = new MutationObserver((records) => {
-      records.forEach((record) => {
-        trackedWindow.__targetCursorStateChanges!.push(record.oldValue);
-      });
-    });
-    trackedWindow.__targetCursorObserver.observe(cursorElement, {
-      attributes: true,
-      attributeFilter: ["data-target-state"],
-      attributeOldValue: true,
-    });
-  });
-  await page.locator('[data-scroll-nav="services"]').hover();
-  await expect(cursor).toHaveAttribute("data-target-state", "active");
-  await page.waitForTimeout(240);
-  const handoffStates = await page.evaluate(() => {
-    const trackedWindow = window as typeof window & {
-      __targetCursorObserver?: MutationObserver;
-      __targetCursorStateChanges?: (string | null)[];
-    };
-    trackedWindow.__targetCursorObserver?.disconnect();
-    return trackedWindow.__targetCursorStateChanges ?? [];
-  });
-  expect(handoffStates).not.toContain("idle");
-
-  const readRotation = () =>
-    cursor.evaluate((element) => {
-      const matrix = new DOMMatrixReadOnly(getComputedStyle(element).transform);
-      return (Math.atan2(matrix.b, matrix.a) * 180) / Math.PI;
-    });
-  const pausedRotation = await readRotation();
-  await page.waitForTimeout(260);
-  expect(Math.abs((await readRotation()) - pausedRotation)).toBeLessThan(0.5);
-
-  await page.locator(".section-heading--work").hover();
-  await expect(cursor).toHaveAttribute("data-target-state", "idle");
-  await expect(page.locator(".target-cursor-corner").first()).toHaveCSS(
-    "border-color",
-    "rgb(255, 255, 255)",
-  );
-  await page.waitForTimeout(120);
-  const resumedRotation = await readRotation();
-  await page.waitForTimeout(220);
-  expect(Math.abs((await readRotation()) - resumedRotation)).toBeGreaterThan(4);
-});
-
-test("real pointer selects service and process rows but not project cards", async ({ page }, testInfo) => {
-  test.skip(testInfo.project.name !== "desktop-chromium");
-  await page.goto("/?webgl-off#selected-work");
-  await waitForExperience(page);
-
-  const summary = page.locator('[data-project-row="crav"] .project-row__summary');
-  await page.evaluate(() => {
-    const row = document.querySelector<HTMLElement>('[data-project-row="crav"]')!;
-    const top = row.getBoundingClientRect().top + window.scrollY;
-    window.scrollTo(0, Math.max(0, top - 150));
-  });
-  await page.waitForTimeout(800);
-
-  const bounds = await summary.boundingBox();
-  expect(bounds).not.toBeNull();
-  if (!bounds) return;
-  await page.mouse.move(
-    bounds.x + bounds.width * 0.72,
-    bounds.y + bounds.height * 0.52,
-  );
-  const cursor = page.locator("[data-target-cursor]");
-  await expect(cursor).toHaveAttribute("data-target-state", "idle");
-  await expect(page.locator(".target-cursor-corner").first()).toHaveCSS(
-    "border-color",
-    "rgb(255, 255, 255)",
-  );
-
-  const expectRowFrame = async (target: Locator) => {
-    await target.scrollIntoViewIfNeeded();
-    await page.waitForTimeout(900);
-    await target.hover();
-    await expect(cursor).toHaveAttribute("data-target-state", "active");
-    await page.waitForTimeout(240);
-
-    const frameError = await target.evaluate((element) => {
-      const corners = Array.from(
-        document.querySelectorAll<HTMLElement>(".target-cursor-corner"),
-      );
-      const targetBounds = element.getBoundingClientRect();
-      const cornerBounds = corners.map((corner) => corner.getBoundingClientRect());
-      return Math.max(
-        Math.abs(cornerBounds[0].left - (targetBounds.left - 3)),
-        Math.abs(cornerBounds[0].top - (targetBounds.top - 3)),
-        Math.abs(cornerBounds[2].right - (targetBounds.right + 3)),
-        Math.abs(cornerBounds[2].bottom - (targetBounds.bottom + 3)),
-      );
-    });
-    expect(frameError).toBeLessThan(7);
-  };
-
-  await expectRowFrame(page.locator("[data-service-item]").first());
-  await expectRowFrame(page.locator("[data-process-item]").first());
-  await expect(page.locator(".target-cursor-corner").first()).toHaveCSS(
-    "border-color",
-    "rgb(180, 151, 207)",
-  );
-});
-
-test("real pointer frames full capability rows in project details", async ({
-  page,
-}, testInfo) => {
-  test.skip(testInfo.project.name !== "desktop-chromium");
-  await page.goto("/?webgl-off#selected-work");
-  await waitForExperience(page);
-
-  const panel = await openProject(page, "liberty-landscapes");
-  const capability = panel.locator("[data-project-capability]").nth(2);
-  await capability.scrollIntoViewIfNeeded();
-  await page.waitForTimeout(500);
-  await capability.hover();
-
-  const cursor = page.locator("[data-target-cursor]");
-  await expect(cursor).toHaveAttribute("data-target-state", "active");
-  await expect(page.locator(".target-cursor-corner").first()).toHaveCSS(
-    "border-color",
-    "rgb(180, 151, 207)",
-  );
-  await page.waitForTimeout(240);
-
-  const frameError = await capability.evaluate((element) => {
-    const corners = Array.from(
-      document.querySelectorAll<HTMLElement>(".target-cursor-corner"),
-    );
-    const targetBounds = element.getBoundingClientRect();
-    const cornerBounds = corners.map((corner) => corner.getBoundingClientRect());
-    return Math.max(
-      Math.abs(cornerBounds[0].left - (targetBounds.left - 3)),
-      Math.abs(cornerBounds[0].top - (targetBounds.top - 3)),
-      Math.abs(cornerBounds[2].right - (targetBounds.right + 3)),
-      Math.abs(cornerBounds[2].bottom - (targetBounds.bottom + 3)),
-    );
-  });
-  expect(frameError).toBeLessThan(7);
-  await expect(panel.locator(".cursor-target .cursor-target")).toHaveCount(0);
-});
-
-test("every cursor target receives the four-corner frame", async ({ page }, testInfo) => {
-  test.skip(testInfo.project.name !== "desktop-chromium");
-  await page.goto("/?webgl-off");
-  await waitForExperience(page);
-
-  const result = await page.evaluate(async () => {
-    const cursor = document.querySelector<HTMLElement>("[data-target-cursor]")!;
-    const corners = Array.from(
-      document.querySelectorAll<HTMLElement>(".target-cursor-corner"),
-    );
-    const targets = Array.from(
-      document.querySelectorAll<HTMLElement>(".cursor-target"),
-    ).filter((target) => target.getClientRects().length > 0);
-    const sleep = (duration: number) =>
-      new Promise((resolve) => window.setTimeout(resolve, duration));
-    const failures: string[] = [];
-
-    for (const [index, target] of targets.entries()) {
-      target.dispatchEvent(new PointerEvent("pointerover", { bubbles: true }));
-      await sleep(240);
-
-      const targetBounds = target.getBoundingClientRect();
-      const cornerBounds = corners.map((corner) => corner.getBoundingClientRect());
-      const error = Math.max(
-        Math.abs(cornerBounds[0].left - (targetBounds.left - 3)),
-        Math.abs(cornerBounds[0].top - (targetBounds.top - 3)),
-        Math.abs(cornerBounds[2].right - (targetBounds.right + 3)),
-        Math.abs(cornerBounds[2].bottom - (targetBounds.bottom + 3)),
-      );
-      if (
-        cursor.dataset.targetState !== "active" ||
-        getComputedStyle(corners[0]).borderColor !== "rgb(180, 151, 207)" ||
-        error > 7
-      ) {
-        failures.push(`${index}:${target.className}:error=${error.toFixed(2)}`);
-      }
-    }
-
-    return { tested: targets.length, failures };
-  });
-
-  expect(result.tested).toBeGreaterThan(15);
-  expect(result.failures).toEqual([]);
-
-  let detailTargetsTested = 0;
-  for (const slug of projectSlugs) {
-    const panel = await openProject(page, slug);
-    const detailTargets = panel.locator(".cursor-target");
-    const detailTargetCount = await detailTargets.count();
-    detailTargetsTested += detailTargetCount;
-
-    for (let index = 0; index < detailTargetCount; index += 1) {
-      const framed = await detailTargets.nth(index).evaluate(async (target) => {
-        target.dispatchEvent(new PointerEvent("pointerover", { bubbles: true }));
-        await new Promise((resolve) => window.setTimeout(resolve, 240));
-        const cursor = document.querySelector<HTMLElement>("[data-target-cursor]")!;
-        const corners = Array.from(
-          document.querySelectorAll<HTMLElement>(".target-cursor-corner"),
-        );
-        const targetBounds = target.getBoundingClientRect();
-        const cornerBounds = corners.map((corner) => corner.getBoundingClientRect());
-        return {
-          state: cursor.dataset.targetState,
-          color: getComputedStyle(corners[0]).borderColor,
-          error: Math.max(
-            Math.abs(cornerBounds[0].left - (targetBounds.left - 3)),
-            Math.abs(cornerBounds[0].top - (targetBounds.top - 3)),
-            Math.abs(cornerBounds[2].right - (targetBounds.right + 3)),
-            Math.abs(cornerBounds[2].bottom - (targetBounds.bottom + 3)),
-          ),
-        };
-      });
-      expect(framed.state).toBe("active");
-      expect(framed.color).toBe("rgb(180, 151, 207)");
-      expect(framed.error).toBeLessThan(7);
-    }
-  }
-  expect(detailTargetsTested).toBeGreaterThanOrEqual(projectSlugs.length * 2);
 });
 
 test("modified same-page clicks preserve the browser's new-tab behavior", async ({ page }, testInfo) => {
@@ -1495,7 +1023,7 @@ test("runtime stays stable through expansion, resize, and section stress", async
     if (message.type() === "error") errors.push(message.text());
   });
 
-  await page.goto("/?webgl-off#selected-work");
+  await page.goto("/?webgl-off#all-work");
   await waitForExperience(page);
   await openProject(page, "crav");
   await openProject(page, "mccann-window");
