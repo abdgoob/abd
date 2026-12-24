@@ -32,6 +32,9 @@ export function SelectedWork({ items, whatsappUrl }: SelectedWorkProps) {
     element: HTMLButtonElement;
   } | null>(null);
   const closeActiveProjectRef = useRef<() => void>(() => undefined);
+  const openProjectRef = useRef<(slug: ProjectSlug, button: HTMLButtonElement) => void>(
+    () => undefined,
+  );
   const timelineRef = useRef<KillableTimeline | null>(null);
   const [expandedDescriptionSlug, setExpandedDescriptionSlug] =
     useState<ProjectSlug | null>(null);
@@ -226,6 +229,32 @@ export function SelectedWork({ items, whatsappUrl }: SelectedWorkProps) {
   };
 
   useEffect(() => {
+    // The work chapter's "Case study" action opens the matching row here.
+    const handleOpenProject = (event: Event) => {
+      const { slug } = (event as CustomEvent<{ slug: ProjectSlug }>).detail;
+      const button = buttonsRef.current.get(slug);
+      if (!button) return;
+      openProjectRef.current(slug, button);
+      button.focus({ preventScroll: true });
+    };
+    window.addEventListener("portfolio:open-project", handleOpenProject);
+    return () => window.removeEventListener("portfolio:open-project", handleOpenProject);
+  }, []);
+
+  useEffect(() => {
+    openProjectRef.current = (slug, button) => {
+      if (activeSlug.current === slug) {
+        const row = rowsRef.current.get(slug);
+        if (row) {
+          const top = row.getBoundingClientRect().top + window.scrollY - 72;
+          window.dispatchEvent(
+            new CustomEvent("portfolio:scroll-to", { detail: { top, immediate: reducedMotion } }),
+          );
+        }
+        return;
+      }
+      requestOpen(slug, button);
+    };
     closeActiveProjectRef.current = () => {
       const current = activeSlug.current;
       if (current) requestClose(current);
@@ -234,24 +263,17 @@ export function SelectedWork({ items, whatsappUrl }: SelectedWorkProps) {
 
   return (
     <section
-      id="selected-work"
-      className="selected-work"
+      id="all-work"
+      className="selected-work selected-work--index"
       aria-labelledby="selected-work-title"
       ref={rootRef}
     >
       <div className="section-heading section-heading--work">
-        <p>Selected work</p>
-        <p>Seven digital experiences / Scroll through</p>
-      </div>
-      <div className="selected-work__intro">
-        <h2 id="selected-work-title">Work built to move people — and business.</h2>
-        <p>
-          E-commerce, AI, hospitality and business experiences shaped through design,
-          code and deliberate motion.
-        </p>
+        <h2 id="selected-work-title">All projects</h2>
+        <p>{String(items.length).padStart(2, "0")}</p>
       </div>
 
-      <div className="project-index" data-project-index data-scroll-driven="stack">
+      <div className="project-index project-index--compact" data-project-index data-scroll-driven="index">
         {items.map((project, projectIndex) => {
           const panelId = `project-panel-${project.slug}`;
           const headingId = `project-heading-${project.slug}`;
@@ -381,7 +403,7 @@ export function SelectedWork({ items, whatsappUrl }: SelectedWorkProps) {
                     <p>{project.role}</p>
                     <button
                       type="button"
-                      className="project-inline__close cursor-target"
+                      className="project-inline__close"
                       aria-label="Close project details"
                       data-project-collapse={project.slug}
                       data-project-collapse-position="top"
@@ -418,7 +440,7 @@ export function SelectedWork({ items, whatsappUrl }: SelectedWorkProps) {
                     <ul>
                       {project.capabilities.map((capability, capabilityIndex) => (
                         <li
-                          className="cursor-target"
+                          
                           key={capability}
                           data-project-capability
                         >
@@ -465,7 +487,7 @@ export function SelectedWork({ items, whatsappUrl }: SelectedWorkProps) {
                   <div className="project-inline__footer" data-project-detail-part>
                     <button
                       type="button"
-                      className="cursor-target"
+                      
                       aria-label="Close project details"
                       data-project-collapse-footer={project.slug}
                       onClick={() => requestClose(project.slug)}
@@ -476,7 +498,7 @@ export function SelectedWork({ items, whatsappUrl }: SelectedWorkProps) {
                       {project.liveUrl ? (
                         <a
                           href={project.liveUrl}
-                          className="cursor-target"
+                          
                           target="_blank"
                           rel="noopener noreferrer"
                           data-project-live={project.slug}
@@ -487,7 +509,7 @@ export function SelectedWork({ items, whatsappUrl }: SelectedWorkProps) {
                       {whatsappUrl ? (
                         <a
                           href={whatsappUrl}
-                          className="cursor-target"
+                          
                           target="_blank"
                           rel="noopener noreferrer"
                           data-project-contact={project.slug}

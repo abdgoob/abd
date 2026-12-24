@@ -58,27 +58,61 @@ function ProjectHalftoneMediaComponent({
   priority = false,
 }: ProjectHalftoneMediaProps) {
   const rootRef = useRef<HTMLDivElement>(null);
-  const [isNearViewport, setIsNearViewport] = useState(false);
+  const [isEngaged, setIsEngaged] = useState(false);
   const canUseHalftone = useSyncExternalStore(
     subscribeToInteractionCapability,
     getInteractionCapability,
     () => false,
   );
 
+  // The WebGL halftone exists only while its cover is in use: the pointer is over the
+  // project row (or focus is inside it). It is released shortly after, once the cover has
+  // faded out, so idle covers never hold a GPU context or render frames while scrolling.
   useEffect(() => {
     const root = rootRef.current;
     if (!root || !canUseHalftone) return;
+    const host = root.closest<HTMLElement>("[data-project-row]") ?? root;
+    let releaseTimer = 0;
+    let engageTimer = 0;
 
-    const observer = new IntersectionObserver(
-      ([entry]) => setIsNearViewport(entry.isIntersecting),
-      { rootMargin: "50% 0px", threshold: 0 },
-    );
-    observer.observe(root);
+    const engageNow = () => {
+      window.clearTimeout(releaseTimer);
+      window.clearTimeout(engageTimer);
+      setIsEngaged(true);
+    };
+    // A short dwell, so rows sliding under a resting pointer mid-scroll never spin up a
+    // context; the plain cover image shows meanwhile.
+    const engage = () => {
+      window.clearTimeout(releaseTimer);
+      window.clearTimeout(engageTimer);
+      engageTimer = window.setTimeout(engageNow, 220);
+    };
+    const release = () => {
+      window.clearTimeout(engageTimer);
+      window.clearTimeout(releaseTimer);
+      releaseTimer = window.setTimeout(() => {
+        if (!host.matches(":hover") && !host.contains(document.activeElement)) setIsEngaged(false);
+      }, 900);
+    };
+    const releaseOnBlur = (event: FocusEvent) => {
+      if (!host.contains(event.relatedTarget as Node | null)) release();
+    };
 
-    return () => observer.disconnect();
+    host.addEventListener("pointerenter", engage);
+    host.addEventListener("pointerleave", release);
+    host.addEventListener("focusin", engageNow);
+    host.addEventListener("focusout", releaseOnBlur);
+    return () => {
+      window.clearTimeout(releaseTimer);
+      window.clearTimeout(engageTimer);
+      host.removeEventListener("pointerenter", engage);
+      host.removeEventListener("pointerleave", release);
+      host.removeEventListener("focusin", engageNow);
+      host.removeEventListener("focusout", releaseOnBlur);
+    };
   }, [canUseHalftone]);
 
-  const showHalftone = canUseHalftone && isNearViewport;
+  const showHalftone = canUseHalftone && isEngaged;
 
   return (
     <div

@@ -193,6 +193,8 @@ const HalftoneReveal = ({
   const rafRef = useRef(null);
   const followRef = useRef(follow);
   const mouseRef = useRef({ x: 0.5, y: 0.5, sx: 0.5, sy: 0.5, active: 0, target: 0 });
+  // Render on demand: a frame is drawn only when something visible changed.
+  const dirtyRef = useRef(true);
 
   useEffect(() => {
     followRef.current = follow;
@@ -250,9 +252,16 @@ const HalftoneReveal = ({
     const img = new Image();
     img.crossOrigin = 'anonymous';
     img.src = src;
+    img.decoding = 'async';
     img.onload = () => {
-      texture.image = img;
-      uniforms.uImageSize.value = [img.naturalWidth, img.naturalHeight];
+      const apply = () => {
+        texture.image = img;
+        uniforms.uImageSize.value = [img.naturalWidth, img.naturalHeight];
+        dirtyRef.current = true;
+      };
+      // Decode off the main thread before the GPU upload.
+      if (img.decode) img.decode().then(apply, apply);
+      else apply();
     };
 
     const resize = () => {
@@ -260,6 +269,7 @@ const HalftoneReveal = ({
       const h = container.clientHeight || 1;
       renderer.setSize(w, h);
       uniforms.iResolution.value = [gl.canvas.width, gl.canvas.height];
+      dirtyRef.current = true;
     };
     resize();
     const ro = new ResizeObserver(resize);
@@ -290,6 +300,13 @@ const HalftoneReveal = ({
       m.sy += (m.y - m.sy) * a;
       const ba = 1 - Math.exp(-dt / 0.18);
       m.active += (m.target - m.active) * ba;
+
+      const settling =
+        Math.abs(m.x - m.sx) > 1e-4 ||
+        Math.abs(m.y - m.sy) > 1e-4 ||
+        Math.abs(m.target - m.active) > 1e-4;
+      if (!settling && !dirtyRef.current) return;
+      dirtyRef.current = false;
 
       uniforms.uMouse.value[0] = m.sx;
       uniforms.uMouse.value[1] = m.sy;
@@ -330,6 +347,7 @@ const HalftoneReveal = ({
     u.uEdge.value = edge;
     u.uIdleReveal.value = idleReveal;
     u.uTrigger.value = TRIGGERS[trigger] ?? 1;
+    dirtyRef.current = true;
   }, [
     dotSize,
     dotDensity,
