@@ -120,7 +120,50 @@ const mccannWindowCover = {
   label: "Consultation experience",
 } as const;
 
+const jamesRobbinsCover = {
+  src: "/media/james-robbins/james-robbins-cover.webp",
+  alt: "James CD Robbins portfolio landing page with a sepia portrait between the spaced serif name, and a selected works grid of paintings and production design",
+  width: 1093,
+  height: 614,
+  label: "Artist portfolio",
+} as const;
+
+const jamesRobbinsWork = {
+  src: "/media/james-robbins/james-robbins-work.webp",
+  alt: "James CD Robbins film and television gallery showing a frozen ship-hold set with production notes",
+  width: 1600,
+  height: 1000,
+  label: "Film & television gallery",
+} as const;
+
 export const projects = [
+  {
+    slug: "james-robbins",
+    title: ["JAMES", "ROBBINS"],
+    compactTitle: "JAMES CD ROBBINS",
+    category: "Artist & Production Designer Portfolio",
+    role: "Design & Development",
+    shortDescription:
+      "A gallery-grade portfolio for an artist and production designer, bringing film and television sets, fine art and commissions into one atmospheric experience.",
+    longDescription:
+      "James CD Robbins is an artist and production designer whose work spans film and television sets and fine-art painting. The site presents set galleries with production notes, an oil-painting collection with details and shop links, production design credits with sketches, set photos and mattes, and a commissions inquiry flow.",
+    liveUrl: "https://jamescdrobbins.com/",
+    contactLabel: "Want something like this?",
+    cover: jamesRobbinsCover,
+    media: [jamesRobbinsCover, jamesRobbinsWork],
+    capabilities: [
+      "Gallery-grade art direction",
+      "Film & television set gallery",
+      "Production notes storytelling",
+      "Fine-art collection",
+      "Shop and print links",
+      "Multi-view production design",
+      "Commission inquiry flow",
+      "Responsive portfolio design",
+    ],
+    palette: { background: "#0f0c09", foreground: "#e6d6c2", accent: "#a8322a" },
+    featured: { order: 1 },
+  },
   {
     slug: "crav",
     title: ["CRAV", "BURGERS"],
@@ -146,6 +189,7 @@ export const projects = [
       "Creative frontend development",
     ],
     palette: { background: "#f3dfc8", foreground: "#ee2217", accent: "#ffc719" },
+    featured: { order: 2, media: cravMedia[2] },
   },
   {
     slug: "vortex",
@@ -221,6 +265,7 @@ export const projects = [
       "Responsive portfolio design",
     ],
     palette: { background: "#08070c", foreground: "#f4f1ea", accent: "#cf3543" },
+    featured: { order: 3 },
   },
   {
     slug: "liberty-landscapes",

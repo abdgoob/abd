@@ -5,6 +5,13 @@ import path from "node:path";
 
 const projects = [
   {
+    slug: "james-robbins",
+    url: "https://jamescdrobbins.com/",
+    filename: "james-robbins-work.webp",
+    waitAfterLoad: 8_000,
+    scrollTarget: 0.16,
+  },
+  {
     slug: "prodwb",
     url: "https://prodwb.vercel.app/",
     filename: "prodwb-hero.webp",
@@ -37,7 +44,10 @@ const captureProjects = requestedSlugs.size
   ? projects.filter((project) => requestedSlugs.has(project.slug))
   : projects;
 
-if (requestedSlugs.size && captureProjects.length !== requestedSlugs.size) {
+if (
+  requestedSlugs.size &&
+  new Set(captureProjects.map((project) => project.slug)).size !== requestedSlugs.size
+) {
   throw new Error("One or more requested project slugs are not configured.");
 }
 
@@ -70,8 +80,20 @@ for (const project of captureProjects) {
     window.scrollTo({ top: 0, behavior: "instant" });
   });
   await page.waitForTimeout(project.waitAfterLoad);
+  if (project.scrollTarget) {
+    // Step down so scroll-triggered sections render before capture.
+    await page.evaluate(async (fraction) => {
+      const target = (document.documentElement.scrollHeight - window.innerHeight) * fraction;
+      for (let y = 0; y <= target; y += 300) {
+        window.scrollTo({ top: y, behavior: "instant" });
+        await new Promise((resolve) => setTimeout(resolve, 120));
+      }
+      window.scrollTo({ top: target, behavior: "instant" });
+    }, project.scrollTarget);
+    await page.waitForTimeout(6_000);
+  }
 
-  const pngPath = path.join(temporaryDirectory, `${project.slug}.png`);
+  const pngPath = path.join(temporaryDirectory, project.filename.replace(/\.webp$/, ".png"));
   const outputPath = path.join(outputDirectory, project.filename);
   await page.screenshot({ path: pngPath });
   await sharp(pngPath)

@@ -7,6 +7,7 @@ export type SiteConfig = {
 };
 
 export type ProjectSlug =
+  | "james-robbins"
   | "crav"
   | "vortex"
   | "zens-den"
@@ -33,6 +34,8 @@ export type Project = {
   shortDescription: string;
   longDescription: string;
   liveUrl: string | null;
+  /** Public source repository, when one exists. */
+  repoUrl?: string | null;
   contactLabel: string;
   cover: ProjectMedia;
   media: readonly ProjectMedia[];
@@ -41,6 +44,12 @@ export type Project = {
     background: string;
     foreground: string;
     accent: string;
+  };
+  /** Featured projects appear on the curved screens at the end of the work chapter. */
+  featured?: {
+    order: number;
+    /** Screenshot used on the showcase screen. Defaults to the cover. */
+    media?: ProjectMedia;
   };
 };
 
