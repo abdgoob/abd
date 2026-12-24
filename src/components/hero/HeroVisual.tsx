@@ -1,378 +1,439 @@
 "use client";
 
 import { useEffect, useRef } from "react";
-import { useGSAP } from "@gsap/react";
 import { getGsap } from "@/lib/gsap";
 import { useReducedMotion } from "@/hooks/useReducedMotion";
+import { GLASS_HANDOFF_VH, GLASS_LIFT_END, HERO_PARALLAX } from "@/components/hero/hero-motion";
+import type { GlassBox, GlassEngine, GlassFrame } from "@/components/hero/glass-a-engine";
 
-const MARQUEE_COPY =
-  "CREATIVE DEVELOPMENT • E-COMMERCE • AI-POWERED WEBSITES • FRONTEND → BACKEND • ";
+type ConnectionNavigator = Navigator & { connection?: { saveData?: boolean } };
+type PosterWindow = Window & { __heroGlassPoster?: (bleed: number) => string | null };
 
-const FACETS = ["far-left", "left", "center", "right", "far-right"] as const;
+/** The engine gets this long to load before the intro falls back to the still poster. */
+const ENGINE_TIMEOUT_MS = 2500;
+/** From the loader into the slot: the A turns and arcs toward the viewer on the way. */
+const LANDING_S = 1.6;
+const TURN = Math.PI * 2;
 
-type ConnectionNavigator = Navigator & {
-  connection?: { saveData?: boolean };
+const clamp01 = (value: number) => Math.min(1, Math.max(0, value));
+const smooth = (value: number) => {
+  const t = clamp01(value);
+  return t * t * (3 - 2 * t);
 };
 
+function canUseWebgl() {
+  const params = new URLSearchParams(window.location.search);
+  // ?webgl-off disables all WebGL; ?glass-off only the hero's (both are for testing).
+  if (params.has("webgl-off") || params.has("glass-off")) return false;
+  try {
+    const probe = document.createElement("canvas");
+    const gl = probe.getContext("webgl2") ?? probe.getContext("webgl");
+    if (!gl) return false;
+    gl.getExtension("WEBGL_lose_context")?.loseContext();
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+/**
+ * The hero's glass A and its motion layer.
+ *
+ * The letter renders in WebGL on a transparent canvas that lives inside the hero, so it
+ * scrolls with the page and sits beneath the avatar. Once the A has lifted clear of the word,
+ * the canvas moves to a fixed layer above the page and the A flies to the work chapter's
+ * opener pose, where the chapter's own glass A takes over. Without WebGL, with reduced motion
+ * or with Save-Data, a pre-rendered poster of the same letter stands in.
+ *
+ * While the page loader is up, the same A stands in the loader's prism (above it, in the fixed
+ * layer), taking over from the loader's still render of it and turning slowly in the light.
+ * When loading is done it turns once more and lands in its slot in the name.
+ */
 export function HeroVisual() {
   const rootRef = useRef<HTMLDivElement>(null);
-  const trackRef = useRef<HTMLDivElement>(null);
   const reducedMotion = useReducedMotion();
 
   useEffect(() => {
     const root = rootRef.current;
-    if (!root) return;
+    const hero = root?.closest<HTMLElement>("[data-hero]");
+    const slot = hero?.querySelector<HTMLElement>("[data-hero-glass-box]");
+    if (!root || !hero || !slot) return;
 
-    let cancelled = false;
-    let readyFrame = 0;
+    const { gsap } = getGsap();
+    const poster = hero.querySelector<HTMLElement>("[data-hero-glass-poster]");
+    const avatarShift = hero.querySelector<HTMLElement>("[data-hero-avatar-parallax]");
+    const grounds = Array.from(hero.querySelectorAll<HTMLElement>("[data-hero-glass-ground]"));
+    const loaderEl = document.querySelector<HTMLElement>(".page-loader");
+    const loaderBox = loaderEl?.querySelector<HTMLElement>("[data-loader-glass-box]") ?? null;
+    const saveData = Boolean((navigator as ConnectionNavigator).connection?.saveData);
+    const staticMode = reducedMotion || saveData || !canUseWebgl();
 
-    const commitReady = () => {
-      if (cancelled) return;
-      root.dataset.heroVisualState = "ready";
+    let unmounted = false;
+    let readyCommitted = false;
+    let engine: GlassEngine | null = null;
+    let introStarted = false;
+    const intro = { value: 0 };
+    // value: 1 in the loader, 0 in the slot. spin: extra turn. appear: fade-in over the still.
+    const stage = { value: 0, spin: 0, appear: 1 };
+    let inLoader = false;
+    let spinClock = 0;
+    const cleanups: Array<() => void> = [];
+
+    root.dataset.motionProfile = staticMode ? "static" : "animated";
+    hero.dataset.heroAccents = reducedMotion ? "on" : "off";
+
+    const commitReady = (state: "ready" | "fallback") => {
+      if (readyCommitted || unmounted) return;
+      readyCommitted = true;
+      root.dataset.heroVisualState = state;
       window.dispatchEvent(new CustomEvent("portfolio:hero-visual-ready"));
     };
 
-    document.fonts.ready
-      .then(() => {
-        readyFrame = window.requestAnimationFrame(commitReady);
-      })
-      .catch(() => {
-        if (!cancelled) {
-          root.dataset.heroVisualState = "fallback";
-          window.dispatchEvent(
-            new CustomEvent("portfolio:hero-visual-ready"),
-          );
-        }
-      });
-
-    return () => {
-      cancelled = true;
-      window.cancelAnimationFrame(readyFrame);
+    // ---- Poster (still fallback) -------------------------------------------------------------
+    let posterIntroPlayed = false;
+    const playPosterIntro = () => {
+      if (posterIntroPlayed || !poster) return;
+      posterIntroPlayed = true;
+      hero.dataset.heroGlass = "poster";
+      if (reducedMotion) return;
+      gsap.fromTo(
+        poster,
+        { opacity: 0, rotationY: -72, yPercent: 16, transformPerspective: 900 },
+        { opacity: 1, rotationY: 0, yPercent: 0, duration: 1.3, ease: "expo.out", clearProps: "transform,opacity" },
+      );
     };
-  }, []);
+    const showPoster = (state: "ready" | "fallback") => {
+      hero.dataset.heroGlass = reducedMotion ? "poster" : "poster-pending";
+      document.fonts.ready.then(() => commitReady(state)).catch(() => commitReady("fallback"));
+      if (introStarted) playPosterIntro();
+    };
 
-  useGSAP(
-    () => {
-      const root = rootRef.current;
-      const track = trackRef.current;
-      if (!root || !track) return;
+    const startIntro = () => {
+      if (introStarted) return;
+      introStarted = true;
+      if (inLoader) {
+        // Land: finish the current turn plus at least half another, ending at rest.
+        inLoader = false;
+        const target = TURN * Math.ceil(stage.spin / TURN + 0.6);
+        gsap.to(stage, {
+          value: 0,
+          spin: target,
+          duration: LANDING_S,
+          ease: "power3.inOut",
+          onUpdate: markDirty,
+          onComplete: () => {
+            stage.spin = 0;
+            delete overlay.dataset.stage;
+            markDirty();
+          },
+        });
+        return;
+      }
+      if (engine) gsap.to(intro, { value: 1, duration: 1.45, ease: "expo.out", onUpdate: markDirty });
+      else if (hero.dataset.heroGlass === "poster-pending") playPosterIntro();
+    };
 
-      const { gsap } = getGsap();
+    const onPhase = (event: Event) => {
+      const phase = (event as CustomEvent<{ phase?: string }>).detail?.phase;
+      if (phase === "glass") startIntro();
+      if (phase === "support" || phase === "complete") hero.dataset.heroAccents = "on";
+      if (phase === "complete") startIntro();
+    };
+    window.addEventListener("portfolio:hero-intro-phase", onPhase);
+    cleanups.push(() => window.removeEventListener("portfolio:hero-intro-phase", onPhase));
 
-      const avatarIdle = document.querySelector<HTMLElement>(
-        "[data-hero-avatar-idle]",
-      );
-      const avatarParallax = document.querySelector<HTMLElement>(
-        "[data-hero-avatar-parallax]",
-      );
-      const titleName = document.querySelector<HTMLElement>(
-        ".hero__title-name",
-      );
-      const hero = document.querySelector<HTMLElement>("[data-hero]");
-      const saveData = Boolean(
-        (navigator as ConnectionNavigator).connection?.saveData,
-      );
-      const staticMotion = reducedMotion || saveData;
-      let onScreen = true;
-      let pageVisible = !document.hidden;
-      let rollRequested = document.body.dataset.loaded === "true";
-      let pointerTimer = 0;
-      let revealTimer = 0;
-      let titleBounds: DOMRect | null = null;
-      let revealRadius = 90;
-      const pointerViewport = {
-        width: Math.max(window.innerWidth, 1),
-        height: Math.max(window.innerHeight, 1),
+    if (staticMode) {
+      root.dataset.pointerState = "disabled";
+      showPoster("ready");
+      return () => {
+        unmounted = true;
+        cleanups.forEach((fn) => fn());
+        delete hero.dataset.heroGlass;
+        delete hero.dataset.heroAccents;
       };
+    }
 
-      const profile = () => {
-        if (staticMotion) return "static";
-        if (window.innerWidth < 768) return "mobile";
-        if (window.innerWidth < 1024) return "tablet";
-        return "desktop";
+    // ---- Live glass ---------------------------------------------------------------------------
+    hero.dataset.heroGlass = "pending";
+    const canvas = document.createElement("canvas");
+    canvas.className = "hero-glass__canvas";
+    canvas.setAttribute("aria-hidden", "true");
+    root.appendChild(canvas);
+    const overlay = document.createElement("div");
+    overlay.className = "hero-glass-overlay";
+    overlay.setAttribute("aria-hidden", "true");
+    document.body.appendChild(overlay);
+
+    const mobile = window.matchMedia("(max-width: 767px)").matches;
+    const fineQuery = window.matchMedia("(pointer: fine) and (min-width: 768px)");
+
+    // Cached layout: the frame loop reads only window.scrollY.
+    const layout = {
+      heroTop: 0, heroW: 1, heroH: 1, vw: 1, vh: 1,
+      box: { x: 0, y: 0, w: 0, h: 0 } as GlassBox,
+      stageBox: { x: 0, y: 0, w: 0, h: 0 } as GlassBox,
+    };
+    function measure() {
+      const heroRect = hero!.getBoundingClientRect();
+      const slotRect = slot!.getBoundingClientRect();
+      let top = 0;
+      for (let el: HTMLElement | null = hero!; el; el = el.offsetParent as HTMLElement | null) top += el.offsetTop;
+      layout.heroTop = top;
+      layout.heroW = hero!.clientWidth || 1;
+      layout.heroH = hero!.offsetHeight || 1;
+      layout.vw = window.innerWidth || 1;
+      layout.vh = window.innerHeight || 1;
+      layout.box = {
+        x: slotRect.left - heroRect.left,
+        y: slotRect.top - heroRect.top,
+        w: slotRect.width,
+        h: slotRect.height,
       };
-      const duration = () => {
-        const current = profile();
-        if (current === "mobile") return 44;
-        if (current === "tablet") return 40;
-        return 36;
-      };
-      const allowsPointer = () =>
-        !staticMotion &&
-        window.matchMedia("(pointer: fine)").matches &&
-        window.innerWidth >= 768;
+      // The loader's prism box, in viewport pixels (kept once the loader has gone).
+      const stageRect = loaderBox?.getBoundingClientRect();
+      if (stageRect && stageRect.width > 0 && document.body.dataset.loaded !== "true") {
+        layout.stageBox = { x: stageRect.left, y: stageRect.top, w: stageRect.width, h: stageRect.height };
+      }
+      markDirty();
+    }
 
-      const refreshTitleBounds = () => {
-        titleBounds = titleName?.getBoundingClientRect() ?? null;
-        revealRadius = Math.min(
-          110,
-          Math.max(70, pointerViewport.width * 0.0625),
-        );
+    // Pointer: one smoothed value drives the A (tilt and light) and the avatar (shift) in the
+    // same frame, so the avatar's elbow never slides on the glass.
+    const pointer = { tx: 0, ty: 0, x: 0, y: 0 };
+    root.dataset.pointerState = fineQuery.matches ? "idle" : "disabled";
+    const onPointer = (event: PointerEvent) => {
+      if (!fineQuery.matches) return;
+      pointer.tx = clamp01(event.clientX / layout.vw) * 2 - 1;
+      pointer.ty = clamp01(event.clientY / layout.vh) * 2 - 1;
+      if (root.dataset.pointerState !== "active") root.dataset.pointerState = "active";
+      markDirty();
+    };
+    const settlePointer = () => {
+      pointer.tx = 0;
+      pointer.ty = 0;
+      if (root.dataset.pointerState !== "disabled") root.dataset.pointerState = "idle";
+      markDirty();
+    };
+    const onFineChange = () => {
+      if (!fineQuery.matches) {
+        settlePointer();
+        root.dataset.pointerState = "disabled";
+      } else if (root.dataset.pointerState === "disabled") root.dataset.pointerState = "idle";
+    };
+    hero.addEventListener("pointermove", onPointer, { passive: true });
+    hero.addEventListener("pointerleave", settlePointer);
+    window.addEventListener("blur", settlePointer);
+    fineQuery.addEventListener("change", onFineChange);
+    cleanups.push(() => {
+      hero.removeEventListener("pointermove", onPointer);
+      hero.removeEventListener("pointerleave", settlePointer);
+      window.removeEventListener("blur", settlePointer);
+      fineQuery.removeEventListener("change", onFineChange);
+    });
 
-        if (titleName && titleBounds) {
-          titleName.style.setProperty(
-            "--hero-reveal-x",
-            `${titleBounds.width / 2}px`,
-          );
-          titleName.style.setProperty(
-            "--hero-reveal-y",
-            `${titleBounds.height / 2}px`,
-          );
-          titleName.style.setProperty(
-            "--hero-reveal-radius",
-            `${revealRadius}px`,
-          );
-        }
-      };
+    const ro = new ResizeObserver(() => measure());
+    ro.observe(hero);
+    window.addEventListener("resize", measure);
+    window.addEventListener("portfolio:layout-change", measure);
+    document.fonts?.ready.then(() => !unmounted && measure()).catch(() => {});
+    cleanups.push(() => {
+      ro.disconnect();
+      window.removeEventListener("resize", measure);
+      window.removeEventListener("portfolio:layout-change", measure);
+    });
 
-      refreshTitleBounds();
+    // ---- Frame loop: renders only when something changed -----------------------------------
+    let dirty = true;
+    let lastScroll = Number.NaN;
+    let lastTime = performance.now();
+    let mode: "hero" | "overlay" = "hero";
+    let shown = true;
+    let groundWritten = "";
+    let shiftWritten = "";
+    function markDirty() {
+      dirty = true;
+    }
 
-      root.dataset.motionProfile = profile();
-      root.dataset.pointerState = allowsPointer() ? "idle" : "disabled";
-      if (titleName) {
-        titleName.dataset.colorReveal = allowsPointer() ? "idle" : "disabled";
+    const frame: GlassFrame = {
+      width: 1, height: 1, box: layout.box, intro: 0, lift: 0, flight: 0,
+      tiltX: 0, tiltY: 0, shiftX: 0, shiftY: 0, opacity: 1, night: 0,
+      stage: 0, stageBox: layout.stageBox, spin: 0,
+    };
+
+    const chapterLive = () => document.querySelector(".work-chapter")?.getAttribute("data-mode") === "engine";
+
+    const setMode = (next: "hero" | "overlay") => {
+      if (next === mode) return;
+      mode = next;
+      // Moving the canvas keeps its WebGL context; only its parent layer changes.
+      (next === "overlay" ? overlay : root).appendChild(canvas);
+    };
+
+    const setShown = (next: boolean) => {
+      if (next === shown) return;
+      shown = next;
+      canvas.style.visibility = next ? "" : "hidden";
+    };
+
+    const tick = () => {
+      if (!engine || engine.lost) return;
+      const now = performance.now();
+      const dt = Math.min(0.05, (now - lastTime) / 1000);
+      lastTime = now;
+
+      const k = 1 - Math.exp(-dt * 4.2);
+      const nx = pointer.x + (pointer.tx - pointer.x) * k;
+      const ny = pointer.y + (pointer.ty - pointer.y) * k;
+      const moving = nx !== pointer.x || ny !== pointer.y;
+      pointer.x = Math.abs(pointer.tx - nx) < 0.0005 ? pointer.tx : nx;
+      pointer.y = Math.abs(pointer.ty - ny) < 0.0005 ? pointer.ty : ny;
+
+      if (inLoader) {
+        // A slow turn in the light that eases in from rest (and so from the still render).
+        spinClock += dt;
+        stage.spin = 0.55 * (spinClock - 0.9 * (1 - Math.exp(-spinClock / 0.9)));
+        dirty = true;
       }
 
+      const scroll = window.scrollY;
+      if (!dirty && !moving && scroll === lastScroll) return;
+      dirty = false;
+      lastScroll = scroll;
 
-      const roll = gsap.fromTo(
-        track,
-        { xPercent: 0 },
-        {
-          xPercent: -50,
-          duration: duration(),
-          ease: "none",
-          repeat: -1,
-          paused: true,
-        },
-      );
+      const q = (scroll - layout.heroTop) / layout.heroH;
+      const fly = chapterLive();
+      const lift = smooth(q / GLASS_LIFT_END);
+      const flight = fly ? smooth((q - GLASS_LIFT_END) / (1 - GLASS_LIFT_END)) : 0;
+      const past = (scroll - layout.heroTop - layout.heroH) / (layout.vh * GLASS_HANDOFF_VH);
+      const opacity = fly ? 1 - clamp01(past) : 1;
 
-      const updateRoll = () => {
-        const running =
-          !staticMotion && rollRequested && onScreen && pageVisible;
-        roll.paused(!running);
-        root.dataset.rollState = staticMotion
-          ? "static"
-          : running
-            ? "running"
-            : "paused";
-      };
-      updateRoll();
+      // Hidden once handed over (or, without the flight, once the hero has scrolled away).
+      const visible = opacity > 0.001 && (fly || q < 1.05);
+      setShown(visible);
+      if (!visible) return;
 
-      const idleTween =
-        !staticMotion && avatarIdle
-          ? gsap
-              .timeline({ repeat: -1 })
-              .to(avatarIdle, {
-                y: -10,
-                rotation: -2.5,
-                duration: 3.2,
-                ease: "sine.inOut",
-                transformOrigin: "50% 100%",
-              })
-              .to(avatarIdle, {
-                y: -4,
-                rotation: 0.5,
-                duration: 2.8,
-                ease: "sine.inOut",
-              })
-              .to(avatarIdle, {
-                y: 0,
-                rotation: 0.5,
-                duration: 2.8,
-                ease: "sine.inOut",
-              })
-          : null;
+      const overlayMode = (fly && q > GLASS_LIFT_END) || stage.value > 0;
+      setMode(overlayMode ? "overlay" : "hero");
+      const calm = 1 - lift;
+      frame.tiltX = pointer.x * calm;
+      frame.tiltY = pointer.y * calm;
+      frame.shiftX = pointer.x * 3 * calm;
+      frame.shiftY = pointer.y * 2 * calm;
+      frame.intro = intro.value;
+      frame.lift = lift;
+      frame.flight = flight;
+      frame.opacity = opacity * stage.appear;
+      frame.stage = stage.value;
+      frame.stageBox = layout.stageBox;
+      frame.spin = stage.spin;
+      frame.night = fly ? smooth((q - 0.35) / 0.65) : 0;
 
-      const avatarX = avatarParallax
-        ? gsap.quickTo(avatarParallax, "x", {
-            duration: 1.05,
-            ease: "power3.out",
-          })
-        : null;
-      const avatarY = avatarParallax
-        ? gsap.quickTo(avatarParallax, "y", {
-            duration: 1.1,
-            ease: "power3.out",
-          })
-        : null;
-      const avatarRotateX = avatarParallax
-        ? gsap.quickTo(avatarParallax, "rotationX", {
-            duration: 1.1,
-            ease: "power3.out",
-          })
-        : null;
-      const avatarRotateY = avatarParallax
-        ? gsap.quickTo(avatarParallax, "rotationY", {
-            duration: 1.05,
-            ease: "power3.out",
-          })
-        : null;
-      const revealX = titleName
-        ? gsap.quickTo(titleName, "--hero-reveal-x", {
-            duration: 0.58,
-            ease: "power3.out",
-          })
-        : null;
-      const revealY = titleName
-        ? gsap.quickTo(titleName, "--hero-reveal-y", {
-            duration: 0.62,
-            ease: "power3.out",
-          })
-        : null;
-      const revealOpacity = titleName
-        ? gsap.quickTo(titleName, "--hero-reveal-opacity", {
-            duration: 0.34,
-            ease: "power2.out",
-          })
-        : null;
+      if (overlayMode) {
+        // Where the hero (and so the slot) is on screen: it lags the scroll by HERO_PARALLAX.
+        const heroY = layout.heroTop - scroll + HERO_PARALLAX * layout.heroH * clamp01(q);
+        frame.width = layout.vw;
+        frame.height = layout.vh;
+        frame.box = { ...layout.box, y: layout.box.y + heroY };
+      } else {
+        frame.width = layout.heroW;
+        frame.height = layout.heroH;
+        frame.box = layout.box;
+      }
+      engine.draw(frame, now);
 
-      const settleReveal = () => {
-        if (!titleName || titleName.dataset.colorReveal !== "active") return;
-        revealOpacity?.(0);
-        titleName.dataset.colorReveal = "settling";
-        window.clearTimeout(revealTimer);
-        revealTimer = window.setTimeout(() => {
-          revealTimer = 0;
-          if (titleName.dataset.colorReveal !== "disabled") {
-            titleName.dataset.colorReveal = "idle";
-          }
-        }, 720);
-      };
-      const resetPointerMotion = () => {
-        avatarX?.(0);
-        avatarY?.(0);
-        avatarRotateX?.(0);
-        avatarRotateY?.(0);
-        settleReveal();
-      };
+      // The avatar's shift and the glass's ground light: written only when they change.
+      const shift = `translate3d(${frame.shiftX.toFixed(2)}px,${frame.shiftY.toFixed(2)}px,0)`;
+      if (avatarShift && shift !== shiftWritten) {
+        shiftWritten = shift;
+        avatarShift.style.transform = shift;
+      }
+      const ground = ((1 - lift) * (1 - stage.value)).toFixed(3);
+      if (ground !== groundWritten) {
+        groundWritten = ground;
+        grounds.forEach((el) => (el.style.opacity = ground));
+      }
+    };
 
-      const settlePointer = () => {
-        resetPointerMotion();
-        if (root.dataset.pointerState !== "disabled") {
-          root.dataset.pointerState = "settling";
-          window.clearTimeout(pointerTimer);
-          pointerTimer = window.setTimeout(() => {
-            root.dataset.pointerState = "idle";
-          }, 1200);
+    gsap.ticker.add(tick);
+    cleanups.push(() => gsap.ticker.remove(tick));
+
+    // A late engine is discarded: once the poster has taken over, it owns this visit.
+    let discarded = false;
+    const fallBack = () => {
+      if (discarded || unmounted) return;
+      discarded = true;
+      canvas.remove();
+      showPoster("fallback");
+    };
+    const timeout = window.setTimeout(() => {
+      if (!engine) fallBack();
+    }, ENGINE_TIMEOUT_MS);
+
+    import("@/components/hero/glass-a-engine")
+      .then(async ({ createGlassEngine }) => {
+        if (discarded || unmounted) return;
+        const created = createGlassEngine(canvas, { maxDpr: mobile ? 1.75 : 2 });
+        await created.compile();
+        if (discarded || unmounted) {
+          created.dispose();
+          return;
         }
-      };
-
-      const handlePointer = (event: PointerEvent) => {
-        if (!allowsPointer() || !hero) return;
-        const x = Math.max(
-          -1,
-          Math.min(1, (event.clientX / pointerViewport.width) * 2 - 1),
-        );
-        const y = Math.max(
-          -1,
-          Math.min(1, (event.clientY / pointerViewport.height) * 2 - 1),
-        );
-        if (root.dataset.pointerState !== "active") {
-          root.dataset.pointerState = "active";
+        measure();
+        engine = created;
+        // Still loading: take over from the loader's still render of the A, in the same pose.
+        if (
+          loaderEl && loaderBox && !introStarted &&
+          loaderEl.dataset.state !== "done" && document.body.dataset.loaded !== "true" &&
+          layout.stageBox.w > 0
+        ) {
+          inLoader = true;
+          intro.value = 1;
+          stage.value = 1;
+          stage.appear = 0;
+          overlay.dataset.stage = "loader";
+          loaderEl.dataset.glass = "live";
+          gsap.to(stage, { appear: 1, duration: 0.45, ease: "power1.out", onUpdate: markDirty });
         }
-        window.clearTimeout(pointerTimer);
-        avatarX?.(x * 10);
-        avatarY?.(y * 7);
-        avatarRotateX?.(y * -1.5);
-        avatarRotateY?.(x * 2.5);
-
-        if (!titleName || !titleBounds) return;
-        const revealPadding = revealRadius * 0.72;
-        const insideRevealZone =
-          event.clientX >= titleBounds.left - revealPadding &&
-          event.clientX <= titleBounds.right + revealPadding &&
-          event.clientY >= titleBounds.top - revealPadding &&
-          event.clientY <= titleBounds.bottom + revealPadding;
-
-        if (insideRevealZone) {
-          window.clearTimeout(revealTimer);
-          revealTimer = 0;
-          titleName.dataset.colorReveal = "active";
-          revealX?.(event.clientX - titleBounds.left);
-          revealY?.(event.clientY - titleBounds.top);
-          revealOpacity?.(1);
-        } else {
-          settleReveal();
+        tick();
+        window.clearTimeout(timeout);
+        hero.dataset.heroGlass = "live";
+        commitReady("ready");
+        if (introStarted) gsap.to(intro, { value: 1, duration: 1.45, ease: "expo.out", onUpdate: markDirty });
+        if (process.env.NODE_ENV !== "production") {
+          // Dev-only hook for scripts/render-glass-poster.mjs.
+          (window as PosterWindow).__heroGlassPoster = (bleed: number) => {
+            measure();
+            return created.snapshot(
+              {
+                width: layout.heroW, height: layout.heroH, box: layout.box, intro: 1, lift: 0, flight: 0,
+                tiltX: 0, tiltY: 0, shiftX: 0, shiftY: 0, opacity: 1, night: 0,
+                stage: 0, stageBox: layout.box, spin: 0,
+              },
+              bleed,
+            );
+          };
         }
-      };
+      })
+      .catch(fallBack);
 
-      const handleRollStart = () => {
-        rollRequested = true;
-        updateRoll();
-      };
-      const handleVisibility = () => {
-        pageVisible = !document.hidden;
-        idleTween?.paused(!pageVisible || !onScreen);
-        updateRoll();
-      };
-      const handleResize = () => {
-        pointerViewport.width = Math.max(window.innerWidth, 1);
-        pointerViewport.height = Math.max(window.innerHeight, 1);
-        refreshTitleBounds();
-        root.dataset.motionProfile = profile();
-        roll.duration(duration());
-        if (!allowsPointer()) {
-          window.clearTimeout(pointerTimer);
-          resetPointerMotion();
-          root.dataset.pointerState = "disabled";
-          if (titleName) titleName.dataset.colorReveal = "disabled";
-        } else if (root.dataset.pointerState === "disabled") {
-          root.dataset.pointerState = "idle";
-          if (titleName) titleName.dataset.colorReveal = "idle";
-        }
-      };
-
-      const intersection = hero
-        ? new IntersectionObserver(
-            ([entry]) => {
-              onScreen = entry.isIntersecting;
-              idleTween?.paused(!onScreen || !pageVisible);
-              updateRoll();
-            },
-            { rootMargin: "12% 0px" },
-          )
-        : null;
-      if (hero && intersection) intersection.observe(hero);
-
-      window.addEventListener("portfolio:hero-roll-start", handleRollStart);
-      window.addEventListener("portfolio:loader-complete", handleRollStart);
-      hero?.addEventListener("pointermove", handlePointer, { passive: true });
-      hero?.addEventListener("pointerenter", refreshTitleBounds);
-      hero?.addEventListener("pointerleave", settlePointer);
-      window.addEventListener("pointerleave", settlePointer);
-      window.addEventListener("blur", settlePointer);
-      window.addEventListener("resize", handleResize, { passive: true });
-      document.addEventListener("visibilitychange", handleVisibility);
-
-      return () => {
-        window.clearTimeout(pointerTimer);
-        window.clearTimeout(revealTimer);
-        intersection?.disconnect();
-        window.removeEventListener(
-          "portfolio:hero-roll-start",
-          handleRollStart,
-        );
-        window.removeEventListener("portfolio:loader-complete", handleRollStart);
-        hero?.removeEventListener("pointermove", handlePointer);
-        hero?.removeEventListener("pointerenter", refreshTitleBounds);
-        hero?.removeEventListener("pointerleave", settlePointer);
-        window.removeEventListener("pointerleave", settlePointer);
-        window.removeEventListener("blur", settlePointer);
-        window.removeEventListener("resize", handleResize);
-        document.removeEventListener("visibilitychange", handleVisibility);
-        idleTween?.kill();
-        roll.kill();
-        if (titleName) {
-          delete titleName.dataset.colorReveal;
-          titleName.style.removeProperty("--hero-reveal-x");
-          titleName.style.removeProperty("--hero-reveal-y");
-          titleName.style.removeProperty("--hero-reveal-radius");
-          titleName.style.removeProperty("--hero-reveal-opacity");
-        }
-      };
-    },
-    { scope: rootRef, dependencies: [reducedMotion], revertOnUpdate: true },
-  );
+    return () => {
+      unmounted = true;
+      window.clearTimeout(timeout);
+      gsap.killTweensOf(intro);
+      gsap.killTweensOf(stage);
+      if (loaderEl) delete loaderEl.dataset.glass;
+      cleanups.forEach((fn) => fn());
+      engine?.dispose();
+      engine = null;
+      canvas.remove();
+      overlay.remove();
+      if (avatarShift) avatarShift.style.transform = "";
+      grounds.forEach((el) => (el.style.opacity = ""));
+      delete (window as PosterWindow).__heroGlassPoster;
+      delete hero.dataset.heroGlass;
+      delete hero.dataset.heroAccents;
+    };
+  }, [reducedMotion]);
 
   return (
     <div
@@ -382,50 +443,7 @@ export function HeroVisual() {
       data-hero-visual
       data-hero-visual-state="loading"
       data-motion-profile="pending"
-      data-roll-state="paused"
       data-pointer-state="idle"
-    >
-      <div className="hero-screen" data-hero-screen-depth>
-        <div className="hero-screen__reveal" data-hero-screen-reveal>
-          <div
-            className="hero-screen__viewport"
-            data-hero-marquee
-          >
-            <div className="hero-screen__tilt" data-hero-screen-tilt>
-              <div
-                ref={trackRef}
-                className="hero-marquee__track"
-                data-hero-marquee-track
-              >
-                <span
-                  className="hero-marquee__group"
-                  data-marquee-group="original"
-                >
-                  {MARQUEE_COPY}
-                </span>
-                <span
-                  className="hero-marquee__group"
-                  data-marquee-group="clone"
-                  aria-hidden="true"
-                >
-                  {MARQUEE_COPY}
-                </span>
-              </div>
-            </div>
-            <div className="hero-marquee__facets">
-              {FACETS.map((facet) => (
-                <span
-                  key={facet}
-                  className={
-                    "hero-marquee__facet hero-marquee__facet--" + facet
-                  }
-                  data-hero-marquee-segment={facet}
-                />
-              ))}
-            </div>
-          </div>
-        </div>
-      </div>
-    </div>
+    />
   );
 }

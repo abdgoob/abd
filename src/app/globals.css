@@ -6,6 +6,13 @@
   --sand: #bcb097;
   --stone: #dad6ca;
   --paper: #f7f5ef;
+  /* Hero + header accent palette. */
+  --hero-bg: #f5f1f3;
+  --hero-ink: #101010;
+  --hero-text: #242424;
+  --violet: #a020ff;
+  --violet-deep: #6200cc;
+  --violet-light: #e4c5ff;
   --white: #fffefa;
   --line: color-mix(in srgb, currentColor 22%, transparent);
   --page-pad: clamp(1rem, 2.55vw, 3.2rem);
@@ -125,6 +132,7 @@ img {
 
 #home,
 #selected-work,
+#all-work,
 #services,
 #process,
 #about,
@@ -148,6 +156,8 @@ img {
   letter-spacing: -0.01em;
   text-transform: uppercase;
   pointer-events: none;
+  /* Its own layer from the start: the entrance slide never has to create (and raster) it. */
+  will-change: transform;
 }
 
 .site-header::before {
@@ -164,6 +174,13 @@ img {
   pointer-events: none;
   backdrop-filter: blur(8px);
   mask-image: linear-gradient(to bottom, black 0 68%, transparent);
+}
+
+/* No blur during the entrance: the header slides in over the plain hero, where a blur shows
+   nothing but costs a GPU pass per frame (a dropped frame on phones). It is switched on once the
+   entrance has finished, before anything can scroll beneath it. */
+body:not([data-loaded="true"]) .site-header::before {
+  backdrop-filter: none;
 }
 
 .site-header a {
@@ -183,8 +200,48 @@ img {
   gap: clamp(0.9rem, 2.35vw, 2.8rem);
 }
 
-.site-nav__cta--calendly {
-  color: var(--bronze);
+/* Book a call: a dark pill with a violet glow. The glow brightens on hover by fading in a
+   pre-blurred layer (opacity only), never by animating box-shadow. */
+.site-nav a.site-nav__cta--calendly {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35em;
+  margin-block: -0.7rem;
+  padding: 0.72rem 1.25rem;
+  border-radius: 999px;
+  background: var(--hero-ink);
+  box-shadow:
+    0 0 0 1px rgb(160 32 255 / 0.55),
+    0 0.35rem 1.4rem rgb(160 32 255 / 0.28);
+  color: #fff;
+  isolation: isolate;
+}
+
+.site-nav a.site-nav__cta--calendly::after {
+  position: absolute;
+  inset: -1px;
+  z-index: -1;
+  height: auto;
+  border-radius: inherit;
+  background: transparent;
+  box-shadow:
+    0 0 0 1px rgb(160 32 255 / 0.9),
+    0 0.4rem 2rem rgb(160 32 255 / 0.55);
+  opacity: 0;
+  transform: none;
+  transition: opacity 320ms var(--ease-out);
+}
+
+.site-nav a.site-nav__cta--calendly:hover::after,
+.site-nav a.site-nav__cta--calendly:focus-visible::after {
+  opacity: 1;
+  transform: none;
+}
+
+/* The name is always underlined (the current page's mark). */
+.site-header .site-header__name::after {
+  height: 2px;
+  transform: scaleX(1);
 }
 
 .site-nav a::after,
@@ -236,387 +293,434 @@ img {
   transform: translate(3px, -3px);
 }
 
+/* ---------------------------------------------------------------------------
+   Hero: "Hi, I'm Abdullah" with a glass first A
+   Everything in the headline is sized in em from --hero-name, so the glass A, its slot and
+   the avatar leaning on it keep their proportions at every width.
+   --------------------------------------------------------------------------- */
+
 .hero {
+  --hero-name: min(14.6vw, 29svh);
   position: relative;
   isolation: isolate;
   display: block;
   min-height: 100svh;
   padding: calc(var(--header-height) + 1.2rem) var(--page-pad) 1.45rem;
   overflow: hidden;
-  background: var(--paper);
+  background: var(--hero-bg);
+  color: var(--hero-ink);
 }
 
+/* The WebGL layer: above the type, beneath the avatar (z 3) and the footer (z 4). */
 .hero-visual {
-  position: absolute;
-  inset: 0;
-  z-index: 1;
-  pointer-events: none;
-}
-
-.hero-screen {
-  position: absolute;
-  top: 77%;
-  left: 50%;
-  z-index: 1;
-  width: min(66vw, 72rem);
-  height: clamp(6.75rem, 14svh, 9rem);
-  transform: translate(-50%, -50%);
-  transform-origin: 50% 50%;
-}
-
-.hero-screen [data-hero-screen-depth],
-.hero-screen__reveal,
-.hero-screen__viewport,
-.hero-screen__tilt {
-  width: 100%;
-  height: 100%;
-}
-
-.hero-screen__reveal {
-  transform-origin: 50% 50%;
-}
-
-.hero-screen__viewport {
-  position: relative;
-  isolation: isolate;
-  overflow: hidden;
-  border: 1px solid color-mix(in srgb, var(--sand) 46%, transparent);
-  background: var(--ink);
-  box-shadow:
-    0 1.25rem 3.5rem color-mix(in srgb, var(--ink) 10%, transparent),
-    inset 0 0 0 1px color-mix(in srgb, var(--paper) 4%, transparent);
-  clip-path: polygon(
-    3.5% 5%,
-    96.5% 5%,
-    100% 50%,
-    96.5% 95%,
-    3.5% 95%,
-    0 50%
-  );
-  mask-image: linear-gradient(
-    90deg,
-    transparent 0%,
-    #000 8%,
-    #000 92%,
-    transparent 100%
-  );
-  perspective: 52rem;
-  perspective-origin: 50% 50%;
-}
-
-.hero-screen__viewport::before,
-.hero-screen__viewport::after {
-  position: absolute;
-  inset-block: 0;
-  z-index: 3;
-  width: 18%;
-  content: "";
-  pointer-events: none;
-}
-
-.hero-screen__viewport::before {
-  left: 0;
-  background: linear-gradient(90deg, var(--ink), transparent);
-}
-
-.hero-screen__viewport::after {
-  right: 0;
-  background: linear-gradient(270deg, var(--ink), transparent);
-}
-
-.hero-screen__tilt {
-  position: absolute;
-  inset: 0;
-  transform-style: preserve-3d;
-}
-
-.hero-marquee__track {
-  position: absolute;
-  top: 0;
-  left: 0;
-  display: flex;
-  width: max-content;
-  height: 100%;
-  align-items: center;
-  color: var(--stone);
-  font-size: clamp(1.9rem, 3.2vw, 3.45rem);
-  font-weight: 800;
-  letter-spacing: -0.055em;
-  line-height: 1;
-  text-transform: uppercase;
-  white-space: nowrap;
-  transform: translate3d(0, 0, 0);
-  will-change: transform;
-}
-
-.hero-marquee__group {
-  display: block;
-  flex: none;
-  padding-right: 0.7em;
-}
-
-.hero-marquee__facets {
   position: absolute;
   inset: 0;
   z-index: 2;
   pointer-events: none;
-  transform-style: preserve-3d;
 }
 
-.hero-marquee__facet {
+.hero-glass__canvas {
   position: absolute;
-  top: -2%;
-  bottom: -2%;
-  border-inline: 1px solid rgb(255 254 250 / 0.025);
-  transform-style: preserve-3d;
+  inset: 0;
+  display: block;
+  width: 100%;
+  height: 100%;
 }
 
-.hero-marquee__facet--far-left {
-  left: -2%;
-  width: 17%;
-  background: linear-gradient(90deg, rgb(0 0 0 / 0.7), transparent);
-  opacity: 0.9;
-  transform: rotateY(52deg) scaleX(1.2);
-  transform-origin: 100% 50%;
+/* While the A flies to the work chapter it renders above the page (below the header). */
+.hero-glass-overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 900;
+  pointer-events: none;
 }
 
-.hero-marquee__facet--left {
-  left: 12%;
-  width: 23%;
-  background: linear-gradient(90deg, rgb(0 0 0 / 0.3), transparent);
-  transform: rotateY(24deg) scaleX(1.08);
-  transform-origin: 100% 50%;
-}
-
-.hero-marquee__facet--center {
-  left: 33%;
-  width: 34%;
-  background: radial-gradient(
-    ellipse at 50% 48%,
-    rgb(255 254 250 / 0.075),
-    transparent 72%
-  );
-}
-
-.hero-marquee__facet--right {
-  right: 12%;
-  width: 23%;
-  background: linear-gradient(270deg, rgb(0 0 0 / 0.3), transparent);
-  transform: rotateY(-24deg) scaleX(1.08);
-  transform-origin: 0 50%;
-}
-
-.hero-marquee__facet--far-right {
-  right: -2%;
-  width: 17%;
-  background: linear-gradient(270deg, rgb(0 0 0 / 0.7), transparent);
-  opacity: 0.9;
-  transform: rotateY(-52deg) scaleX(1.2);
-  transform-origin: 0 50%;
-}
-
-.hero__eyebrow {
-  position: relative;
-  z-index: 4;
-  display: grid;
-  grid-template-columns: 1fr 1fr;
-  font-size: 0.64rem;
-  font-weight: 700;
-  letter-spacing: 0.02em;
-  text-transform: uppercase;
-}
-
-.hero__eyebrow span:last-child {
-  justify-self: end;
+/* While loading, and on its way from the loader into the name, it is above the loader. */
+.hero-glass-overlay[data-stage="loader"] {
+  z-index: 5001;
 }
 
 .hero__title {
   position: absolute;
-  top: clamp(10.5rem, 19svh, 13rem);
+  top: calc(59svh - 1.17 * var(--hero-name));
   right: var(--page-pad);
   left: var(--page-pad);
-  z-index: 2;
   display: flex;
   flex-direction: column;
   align-items: center;
   margin: 0;
-  color: var(--ink);
+  color: var(--hero-ink);
+  font-size: var(--hero-name);
   font-weight: 800;
   pointer-events: none;
   text-align: center;
   text-transform: uppercase;
-  transform-origin: 50% 50%;
 }
 
 .hero__title > .hero__title-intro {
-  align-self: center;
-  margin: 0;
-  font-size: clamp(3.5rem, 6.8vw, 7.1rem);
-  letter-spacing: -0.07em;
+  margin: 0 0 0.09em;
+  font-size: 0.43em;
+  letter-spacing: -0.065em;
   line-height: 0.86;
 }
 
-.hero__title > .hero__title-name {
-  --hero-reveal-x: 50%;
-  --hero-reveal-y: 50%;
-  --hero-reveal-radius: 5.625rem;
-  --hero-reveal-opacity: 0;
-
-  position: relative;
-  align-self: center;
-  font-size: clamp(6rem, 14.9vw, 15rem);
+.hero__title-name {
+  display: flex;
+  align-items: baseline;
+  justify-content: center;
+  font-size: 1em;
   letter-spacing: -0.08em;
   line-height: 0.76;
 }
 
-.hero__title > .hero__title-name::after {
+.hero__name-rest {
+  display: block;
+  flex: none;
+}
+
+.hero__name-rest .reveal-text__inner {
+  position: relative;
+  isolation: isolate;
+}
+
+/* The name is lit like the glass A beside it (key light from the upper left): three layers of
+   pseudo-element text, so the name is not duplicated in the document.
+   ::before, behind: a short extrusion toward the lower right and a soft violet floor shadow.
+   ::after, in front: a top-lit gradient over the solid ink, plus violet light caught on the
+   lower edges of a few letters (D, the second A, H).
+   All three arrive with the hero accents and are static after that. */
+.hero__name-rest .reveal-text__inner::before {
   position: absolute;
   inset: 0;
-  display: block;
-  color: transparent;
-  background: linear-gradient(
-    110deg,
-    #bdb197 0%,
-    #fefefe 48%,
-    #d9d5ca 100%
-  );
-  background-clip: text;
-  content: attr(aria-label);
-  font: inherit;
-  letter-spacing: inherit;
-  line-height: inherit;
-  opacity: var(--hero-reveal-opacity);
+  z-index: -1;
+  color: #2a1f38;
+  content: attr(data-glow);
+  /* Decorative copies of the name: empty alt text keeps them out of the accessible name. */
+  content: attr(data-glow) / "";
   pointer-events: none;
-  text-align: inherit;
-  text-transform: inherit;
-  white-space: nowrap;
+  text-shadow:
+    0.005em 0.007em 0 #2a1f38,
+    0.01em 0.014em 0 #251a32,
+    0.015em 0.021em 0 #20162c,
+    0.02em 0.028em 0 #1b1226,
+    0.025em 0.035em 0 #160e20,
+    0.035em 0.055em 0.05em rgb(70 12 140 / 0.32),
+    0.05em 0.13em 0.16em rgb(40 0 90 / 0.2);
+  transition: opacity 1.6s var(--ease-out);
+}
+
+.hero__name-rest .reveal-text__inner::after {
+  position: absolute;
+  inset: 0;
+  background:
+    radial-gradient(9% 46% at 15% 100%, rgb(160 32 255 / 0.5), transparent 75%),
+    radial-gradient(9% 46% at 69% 100%, rgb(160 32 255 / 0.44), transparent 75%),
+    radial-gradient(6% 52% at 99.5% 96%, rgb(160 32 255 / 0.56), transparent 75%),
+    linear-gradient(180deg, #4d4655 0%, #26222b 22%, #121014 46%, #0d0b10 72%, #251040 100%);
   -webkit-background-clip: text;
-  -webkit-mask-image: radial-gradient(
-    circle var(--hero-reveal-radius) at var(--hero-reveal-x)
-      var(--hero-reveal-y),
-    #000 0%,
-    #000 44%,
-    rgb(0 0 0 / 0.84) 60%,
-    rgb(0 0 0 / 0.34) 80%,
-    transparent 100%
-  );
-  -webkit-text-fill-color: transparent;
-  mask-image: radial-gradient(
-    circle var(--hero-reveal-radius) at var(--hero-reveal-x)
-      var(--hero-reveal-y),
-    #000 0%,
-    #000 44%,
-    rgb(0 0 0 / 0.84) 60%,
-    rgb(0 0 0 / 0.34) 80%,
-    transparent 100%
-  );
+  background-clip: text;
+  color: transparent;
+  content: attr(data-glow);
+  content: attr(data-glow) / "";
+  pointer-events: none;
+  transition: opacity 1.6s var(--ease-out);
+}
+
+/* The reveal mask is only needed while the name rises; once lit, the extrusion and its shadow
+   may fall outside the line box. */
+[data-hero-accents="on"] .hero__name-rest {
+  overflow: visible;
+}
+
+/* The slot holds the glass A (and the avatar); the B starts where the letter after it would. */
+.hero__glass-slot {
+  position: relative;
+  display: block;
+  flex: none;
+  width: 1.24em;
+  height: 0.718em;
+}
+
+/* The A's own bounds: 1.29x cap height, standing slightly below the baseline. */
+.hero__glass-box {
+  position: absolute;
+  bottom: -0.1em;
+  left: 0;
+  width: calc(0.93em * 1.088);
+  height: 0.93em;
+}
+
+/* Still render of the same letter, 18% bleed each side (see scripts/render-glass-poster.mjs). */
+.hero__glass-poster {
+  position: absolute;
+  inset: -18%;
+  display: block;
+  opacity: 1;
+}
+
+.hero__glass-poster img {
+  object-fit: contain;
+  user-select: none;
+}
+
+[data-hero-glass="pending"] .hero__glass-poster,
+[data-hero-glass="live"] .hero__glass-poster,
+[data-hero-glass="poster-pending"] .hero__glass-poster {
+  opacity: 0;
+}
+
+/* Violet light pooled on the floor under the glass, and its contact shadow. */
+.hero__glass-ground {
+  position: absolute;
+  bottom: -0.26em;
+  left: -0.5em;
+  width: 2.3em;
+  height: 0.34em;
+  background:
+    radial-gradient(18% 15% at 30% 48%, rgb(40 8 80 / 0.38), transparent 100%),
+    radial-gradient(34% 42% at 30% 50%, rgb(160 32 255 / 0.3), transparent 100%),
+    radial-gradient(50% 50% at 38% 50%, rgb(160 32 255 / 0.12), transparent 100%);
+  pointer-events: none;
+  transition: opacity 1.4s var(--ease-out);
 }
 
 .hero__avatar {
   position: absolute;
-  bottom: 0;
-  left: 50%;
+  bottom: -0.235em;
+  left: 0.6em;
   z-index: 3;
-  height: clamp(27rem, 58svh, 34rem);
+  display: block;
+  width: calc(1.32em * 790 / 1852);
+  height: 1.32em;
   pointer-events: none;
-  transform: translateX(-50%);
   user-select: none;
 }
 
-.hero__avatar > div,
-.hero__avatar [data-hero-avatar-reveal],
-.hero__avatar [data-hero-avatar-idle],
-.hero__avatar [data-hero-avatar-parallax] {
+.hero__avatar-reveal,
+.hero__avatar-shift {
+  position: relative;
+  display: block;
   width: 100%;
   height: 100%;
 }
 
-.hero__avatar [data-hero-avatar-reveal] {
-  overflow: hidden;
-}
-
-.hero__avatar [data-hero-avatar-idle],
-.hero__avatar [data-hero-avatar-parallax] {
-  transform-origin: 50% 100%;
+.hero__avatar-shift {
   will-change: transform;
-}
-
-.hero__avatar [data-hero-avatar-idle] {
-  perspective: 48rem;
-}
-
-.hero__avatar [data-hero-avatar-parallax] {
-  transform-style: preserve-3d;
 }
 
 .hero__avatar img {
   display: block;
-  width: auto;
+  width: 100%;
   height: 100%;
   max-width: none;
   object-fit: contain;
   object-position: 50% 100%;
 }
+
+.hero__avatar-shadow {
+  position: absolute;
+  right: -30%;
+  bottom: -2%;
+  left: 18%;
+  height: 7%;
+  background: radial-gradient(50% 50% at 50% 50%, rgb(36 10 64 / 0.32), transparent 100%);
+  transition: opacity 1.4s var(--ease-out);
+}
+
 .hero__footer {
   position: absolute;
   right: var(--page-pad);
-  bottom: 1.45rem;
+  bottom: clamp(1.4rem, 4.2svh, 2.8rem);
   left: var(--page-pad);
   z-index: 4;
-  display: grid;
-  grid-template-columns: repeat(12, minmax(0, 1fr));
-  align-items: end;
-  gap: 1rem;
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 2rem;
+  color: var(--hero-text);
 }
 
 .hero__footer > p {
-  grid-column: 1 / span 5;
-  max-width: 42rem;
+  position: relative;
+  max-width: 31rem;
   margin: 0;
-  font-size: clamp(1.05rem, 1.55vw, 1.65rem);
-  letter-spacing: -0.035em;
+  padding-left: clamp(1.1rem, 1.5vw, 1.5rem);
+  font-size: clamp(1.02rem, 1.32vw, 1.5rem);
+  font-weight: 400;
+  letter-spacing: -0.02em;
+  line-height: 1.3;
+}
+
+.hero__footer > p::before {
+  position: absolute;
+  top: 0.18em;
+  bottom: 0.12em;
+  left: 0;
+  width: 4px;
+  background: var(--violet);
+  content: "";
+  transform-origin: 50% 0;
+  transition: transform 1.1s var(--ease-out);
 }
 
 .hero__actions {
   display: flex;
-  grid-column: 8 / -1;
   align-items: center;
-  justify-content: flex-end;
-  gap: clamp(1rem, 2.6vw, 2.8rem);
-  font-size: 0.68rem;
+  gap: clamp(1.8rem, 4.2vw, 4.4rem);
+  margin-right: clamp(2.2rem, 3.6vw, 3.6rem);
+  padding-bottom: 0.2rem;
+  color: var(--hero-ink);
+  font-size: clamp(0.66rem, 0.8vw, 0.78rem);
   font-weight: 700;
   text-transform: uppercase;
+  white-space: nowrap;
+}
+
+.hero__actions a {
+  position: relative;
+  padding: 0.35rem 0;
+}
+
+.hero__actions-primary::after {
+  position: absolute;
+  right: 0;
+  bottom: -0.45rem;
+  left: 0;
+  height: 3px;
+  background: var(--violet);
+  content: "";
+  transform-origin: 0 50%;
+  transition: transform 0.9s var(--ease-out) 0.15s;
 }
 
 .hero__scroll-cue {
   position: absolute;
-  right: var(--page-pad);
-  bottom: 5.2rem;
+  top: 58svh;
+  right: calc(var(--page-pad) * 0.85);
+  bottom: clamp(1.4rem, 4.2svh, 2.8rem);
   z-index: 4;
-  font-size: 0.56rem;
+  display: flex;
+  align-items: center;
+  color: var(--hero-ink);
+  font-size: 0.6rem;
   font-weight: 700;
-  letter-spacing: 0.03em;
+  letter-spacing: 0.05em;
   text-transform: uppercase;
   writing-mode: vertical-rl;
 }
 
 .hero__scroll-cue::after {
-  display: block;
-  width: 1px;
-  height: 2.7rem;
-  margin: 0.65rem auto 0;
-  background: currentColor;
+  flex: 1 1 auto;
+  width: 2px;
+  min-height: 2rem;
+  margin-top: 0.9rem;
+  background: var(--violet);
   content: "";
-  transform-origin: top;
-  animation: scroll-cue-pulse 1.8s var(--ease-out) infinite;
+  transform-origin: 50% 0;
+  transition: transform 1.2s var(--ease-out) 0.3s;
 }
 
-@keyframes scroll-cue-pulse {
-  0% { transform: scaleY(0); transform-origin: top; }
-  45% { transform: scaleY(1); transform-origin: top; }
-  55% { transform: scaleY(1); transform-origin: bottom; }
-  100% { transform: scaleY(0); transform-origin: bottom; }
+/* Purple arrives last in the intro: set to "off" by JS until the support phase. */
+[data-hero-accents="off"] .hero__name-rest .reveal-text__inner::before,
+[data-hero-accents="off"] .hero__name-rest .reveal-text__inner::after,
+[data-hero-accents="off"] .hero__glass-ground,
+[data-hero-accents="off"] .hero__avatar-shadow {
+  opacity: 0;
 }
+
+[data-hero-accents="off"] .hero__footer > p::before,
+[data-hero-accents="off"] .hero__scroll-cue::after {
+  transform: scaleY(0);
+}
+
+[data-hero-accents="off"] .hero__actions-primary::after {
+  transform: scaleX(0);
+}
+
+@media (min-width: 768px) and (max-width: 1023px) {
+  .hero {
+    --hero-name: min(15vw, 24svh);
+  }
+
+  .hero__title {
+    top: calc(58svh - 1.17 * var(--hero-name));
+  }
+
+  .hero__footer {
+    align-items: flex-start;
+    flex-direction: column;
+    gap: 1.6rem;
+  }
+}
+
+/* Mobile: a stacked word. "HI, I'M" / the glass A with the avatar leaning on it / "BDULLAH".
+   The reading order is unchanged; only the layout reflows. */
+@media (max-width: 767px) {
+  .hero {
+    --hero-name: min(18vw, 10svh);
+    min-height: max(100svh, 42rem);
+    padding-top: calc(var(--header-height) + 1rem);
+  }
+
+  .hero__title {
+    top: calc(var(--header-height) + 11svh);
+  }
+
+  .site-nav a.site-nav__cta--calendly {
+    margin-block: -0.4rem;
+    padding: 0.5rem 0.85rem;
+  }
+
+  .hero__title > .hero__title-intro {
+    font-size: 0.5em;
+  }
+
+  .hero__title-name {
+    align-items: center;
+    flex-direction: column;
+  }
+
+  .hero__glass-slot {
+    margin: 0.42em 0 0.24em;
+    font-size: 2.8em;
+  }
+
+  .hero__footer {
+    align-items: stretch;
+    flex-direction: column;
+    gap: 1.5rem;
+  }
+
+  .hero__footer > p {
+    max-width: 92%;
+    font-size: 1rem;
+  }
+
+  .hero__actions {
+    justify-content: space-between;
+    margin-right: 0;
+    font-size: 0.62rem;
+  }
+
+  .hero__scroll-cue {
+    display: none;
+  }
+}
+
+@media (max-width: 374px) {
+  .hero__actions {
+    align-items: flex-start;
+    flex-direction: column;
+    gap: 1rem;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .hero__avatar-shift {
+    transform: none !important;
+  }
+}
+
 .section-heading {
   display: grid;
   grid-template-columns: 1fr 1fr;
@@ -1433,18 +1537,30 @@ img {
   justify-self: end;
 }
 
+/* ---- Page loader: a night-violet prism that splits a beam into a spectrum as the page
+   loads. Continuous motion (beam shimmer, halo, ray flicker) is transform/opacity only, so it
+   runs on the compositor and keeps moving while the main thread is busy loading. ---- */
 .page-loader {
+  --loader-p: 0;
+  --loader-ink: #f5f1f3;
+  --loader-mute: #a99bbd;
   position: fixed;
   inset: 0;
   z-index: 5000;
   display: grid;
   grid-template-columns: 1fr auto;
   grid-template-rows: auto 1fr auto;
-  gap: 1rem;
+  grid-template-areas:
+    "label status"
+    "prism prism"
+    "tasks count";
+  gap: 1rem 2rem;
   padding: 1.25rem var(--page-pad);
   overflow: hidden;
-  background: var(--ink);
-  color: var(--stone);
+  background:
+    radial-gradient(60% 55% at 50% 46%, rgba(160, 32, 255, 0.2), transparent 70%),
+    radial-gradient(120% 90% at 50% 40%, #241038 0%, #140b22 58%, #0b0613 100%);
+  color: var(--loader-ink);
   font-size: 0.66rem;
   font-weight: 700;
   text-transform: uppercase;
@@ -1459,19 +1575,226 @@ img {
   }
 }
 
-.page-loader__number {
-  grid-column: 1 / -1;
-  place-self: center;
-  font-size: clamp(4rem, 13vw, 14rem);
-  font-weight: 800;
-  letter-spacing: -0.07em;
-  line-height: 0.8;
+.page-loader__label {
+  grid-area: label;
 }
 
 .page-loader__status {
-  grid-column: 2;
-  grid-row: 3;
+  grid-area: status;
+  color: var(--loader-mute);
   text-align: right;
+}
+
+.page-loader__prism {
+  position: relative;
+  grid-area: prism;
+  place-self: center;
+  width: min(34vw, 40svh);
+  aspect-ratio: 321 / 297;
+}
+
+/* The letter's own bounds inside the prism box (the box keeps the beam and spectrum geometry). */
+.page-loader__glass {
+  position: absolute;
+  inset: 4.04% 3.74%;
+}
+
+/* A still render of the glass A, in the hero's rest pose; the live A takes over from it. */
+.page-loader__poster {
+  position: absolute;
+  inset: -18%;
+  filter: drop-shadow(0 1.2rem 2.4rem rgba(98, 0, 204, 0.5));
+  transition: opacity 0.45s ease;
+}
+
+.page-loader__poster img {
+  object-fit: contain;
+  user-select: none;
+}
+
+.page-loader[data-glass="live"] .page-loader__poster {
+  opacity: 0;
+}
+
+.page-loader__halo {
+  position: absolute;
+  inset: -30% -25%;
+  border-radius: 50%;
+  background: radial-gradient(closest-side, rgba(160, 32, 255, 0.5), rgba(160, 32, 255, 0.14) 55%, transparent);
+  opacity: 0.55;
+  animation: loader-halo 2.8s ease-in-out infinite;
+}
+
+/* White light enters from the left and meets the A's left face. */
+.page-loader__beam {
+  position: absolute;
+  top: 58%;
+  right: 83%;
+  width: 60vw;
+  height: 2px;
+  overflow: hidden;
+  background: linear-gradient(90deg, transparent, rgba(255, 255, 255, 0.85) 70%, #fff);
+  box-shadow: 0 0 12px rgba(228, 197, 255, 0.7);
+  transform: rotate(-7deg);
+  transform-origin: 100% 50%;
+}
+
+.page-loader__beam::after {
+  content: "";
+  position: absolute;
+  inset: -2px auto -2px 0;
+  width: 18%;
+  background: linear-gradient(90deg, transparent, #fff, transparent);
+  animation: loader-shimmer 1.6s linear infinite;
+}
+
+/* Inside the glass the light bends up toward the right face (seen through the tinted body). */
+.page-loader__inner-ray {
+  position: absolute;
+  top: 58%;
+  left: 17%;
+  width: 63.4%;
+  height: 2px;
+  background: linear-gradient(90deg, #fff, #e4c5ff 60%, rgba(228, 197, 255, 0.4));
+  box-shadow: 0 0 10px rgba(228, 197, 255, 0.8);
+  transform: rotate(-6.7deg);
+  transform-origin: 0 50%;
+}
+
+/* The spectrum leaves the right face; its length is the progress. */
+.page-loader__spectrum {
+  position: absolute;
+  top: 50%;
+  left: 80%;
+  width: 62vw;
+  height: 0;
+}
+
+.page-loader__ray {
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 100%;
+  height: 3px;
+  margin-top: -1.5px;
+  background: linear-gradient(90deg, var(--ray), color-mix(in srgb, var(--ray) 40%, transparent) 75%, transparent);
+  box-shadow: 0 0 10px color-mix(in srgb, var(--ray) 60%, transparent);
+  transform-origin: 0 50%;
+  transform: rotate(calc(-4deg + var(--i) * 2.6deg)) scaleX(var(--loader-p));
+  animation: loader-ray 1.9s ease-in-out calc(var(--i) * -0.27s) infinite;
+}
+
+.page-loader__tasks {
+  grid-area: tasks;
+  align-self: end;
+  display: grid;
+  gap: 0.42rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.page-loader__tasks li {
+  display: grid;
+  grid-template-columns: 2.2em 10.5em auto;
+  align-items: baseline;
+  opacity: 0.36;
+  transition: opacity 0.4s ease;
+}
+
+.page-loader__tasks li[data-state="active"] {
+  opacity: 0.72;
+}
+
+.page-loader__tasks li[data-state="done"] {
+  opacity: 1;
+}
+
+.page-loader__task-index {
+  color: #c79bff;
+}
+
+.page-loader__task-detail {
+  color: var(--loader-mute);
+}
+
+.page-loader__tasks li[data-state="done"] .page-loader__task-detail::after {
+  content: " / ready";
+  color: #e4c5ff;
+}
+
+.page-loader__count {
+  grid-area: count;
+  align-self: end;
+  display: flex;
+  align-items: flex-start;
+  gap: 0.4rem;
+  margin: 0;
+  line-height: 0.8;
+}
+
+.page-loader__count-label {
+  padding-top: 0.5em;
+  color: #c79bff;
+  font-size: 0.9rem;
+  letter-spacing: 0;
+}
+
+.page-loader__number {
+  font-size: clamp(4.5rem, 12vw, 11.5rem);
+  font-weight: 800;
+  font-variant-numeric: tabular-nums;
+  letter-spacing: -0.06em;
+  background: linear-gradient(180deg, #ffffff 0%, #e4c5ff 55%, #a020ff 120%);
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+}
+
+/* Done: a short flash of white light in the glass (opacity only, on the compositor). */
+.page-loader__prism::after {
+  position: absolute;
+  inset: -12% -8%;
+  border-radius: 50%;
+  background: radial-gradient(closest-side, rgba(255, 255, 255, 0.85), rgba(228, 197, 255, 0.35) 45%, transparent);
+  content: "";
+  opacity: 0;
+  pointer-events: none;
+}
+
+.page-loader[data-state="done"] .page-loader__prism::after {
+  animation: loader-flash 0.9s var(--ease-out) forwards;
+}
+
+@keyframes loader-flash {
+  25% {
+    opacity: 0.75;
+  }
+  to {
+    opacity: 0.18;
+  }
+}
+
+@keyframes loader-halo {
+  50% {
+    opacity: 0.85;
+    transform: scale(1.06);
+  }
+}
+
+@keyframes loader-shimmer {
+  from {
+    transform: translate3d(-100%, 0, 0);
+  }
+  to {
+    transform: translate3d(560%, 0, 0);
+  }
+}
+
+@keyframes loader-ray {
+  50% {
+    opacity: 0.6;
+  }
 }
 
 .reveal-text {
@@ -1700,48 +2023,6 @@ img {
   .site-nav__cta--whatsapp {
     grid-column: 4 / -1;
     justify-self: end;
-  }
-
-  .hero {
-    min-height: 100svh;
-    padding-top: calc(var(--header-height) + 1rem);
-  }
-
-  .hero__eyebrow {
-    font-size: 0.56rem;
-  }
-
-  .hero__title {
-    margin: auto 0 4vh;
-    font-size: clamp(3.2rem, 15.4vw, 6.5rem);
-    line-height: 0.8;
-  }
-
-  .hero__title > .hero__title-intro {
-    font-size: 0.43em;
-  }
-
-  .hero__footer {
-    display: flex;
-    align-items: flex-start;
-    flex-direction: column;
-    gap: 1.5rem;
-  }
-
-  .hero__footer > p {
-    max-width: 92%;
-    font-size: 1rem;
-  }
-
-  .hero__actions {
-    width: 100%;
-    justify-content: space-between;
-    gap: 0.75rem;
-    font-size: 0.58rem;
-  }
-
-  .hero__scroll-cue {
-    display: none;
   }
 
   .section-heading {
@@ -2042,11 +2323,26 @@ img {
 
   .page-loader {
     grid-template-columns: 1fr;
+    grid-template-rows: auto 1fr auto auto;
+    grid-template-areas:
+      "label"
+      "prism"
+      "count"
+      "tasks";
+    gap: 1.1rem;
+    padding-bottom: 1.6rem;
   }
 
   .page-loader__status {
-    grid-column: 1;
-    text-align: left;
+    display: none;
+  }
+
+  .page-loader__prism {
+    width: min(58vw, 34svh);
+  }
+
+  .page-loader__tasks li {
+    grid-template-columns: 2.2em 10em auto;
   }
 
 }
@@ -2059,15 +2355,6 @@ img {
 
   .site-nav {
     gap: 0.3rem;
-  }
-
-  .hero__title {
-    font-size: 15.1vw;
-  }
-
-  .hero__actions {
-    align-items: flex-start;
-    flex-direction: column;
   }
 
   .project-row__title {
@@ -2094,7 +2381,6 @@ img {
     transition-duration: 0.01ms !important;
   }
 
-  .hero__canvas,
   .project-row__title,
   .project-row__index,
   .project-row__summary,
@@ -2104,138 +2390,404 @@ img {
   }
 
 }
-/* Hero experience responsive overrides */
-@media (max-width: 1199px) {
-  .hero-screen {
-    width: 68vw;
+
+/* ---------------------------------------------------------------------------
+   Work chapter (Prism showcase) + header tone over the dark stage
+   --------------------------------------------------------------------------- */
+
+.site-header {
+  transition: color 350ms ease;
+}
+
+.site-header::before {
+  transition: background 350ms ease;
+}
+
+html[data-header-tone="invert"] .site-header,
+html[data-hero-dim="true"] .site-header {
+  color: var(--paper);
+}
+
+html[data-header-tone="invert"] .site-header::before,
+html[data-hero-dim="true"] .site-header::before {
+  background: linear-gradient(
+    to bottom,
+    color-mix(in srgb, var(--ink) 78%, transparent),
+    color-mix(in srgb, var(--ink) 40%, transparent) 68%,
+    transparent
+  );
+}
+
+html[data-header-tone="invert"] .site-nav a.site-nav__cta--calendly,
+html[data-hero-dim="true"] .site-nav a.site-nav__cta--calendly {
+  color: #fff;
+}
+
+#selected-work.work-chapter {
+  scroll-margin-top: 0;
+}
+
+.work-chapter {
+  position: relative;
+  background: var(--ink);
+  color: var(--paper);
+}
+
+.work-chapter__track {
+  position: relative;
+  height: calc(var(--psx-len, 1500) * 1vh);
+}
+
+.work-chapter__stage {
+  position: sticky;
+  top: 0;
+  display: grid;
+  place-items: center;
+  height: 100svh;
+  overflow: hidden;
+}
+
+.work-chapter__word {
+  font-size: clamp(6rem, 30vw, 34rem);
+  font-weight: 800;
+  letter-spacing: -0.075em;
+  line-height: 0.8;
+  text-transform: uppercase;
+  opacity: 0.1;
+}
+
+.work-chapter[data-mode="static"] {
+  background: var(--paper);
+  color: var(--ink);
+}
+
+.work-chapter__static {
+  padding: clamp(7rem, 11vw, 12rem) var(--page-pad) clamp(2rem, 4vw, 4rem);
+}
+
+.work-chapter__statement {
+  display: flex;
+  flex-direction: column;
+  margin: clamp(4rem, 8vw, 8rem) 0 0;
+  font-size: clamp(3.2rem, 8vw, 9rem);
+  font-weight: 700;
+  letter-spacing: -0.072em;
+  line-height: 0.89;
+}
+
+.work-chapter__note {
+  max-width: 34rem;
+  margin: 2rem 0 0;
+  font-size: clamp(1rem, 1.35vw, 1.42rem);
+  letter-spacing: -0.035em;
+}
+
+.work-chapter__jump {
+  display: inline-flex;
+  gap: 0.4rem;
+  margin-top: 2.4rem;
+  font-size: 0.7rem;
+  font-weight: 700;
+  text-decoration: underline;
+  text-decoration-thickness: 1px;
+  text-underline-offset: 0.32rem;
+  text-transform: uppercase;
+}
+
+/* ---------------------------------------------------------------------------
+   Compact project index (below the work chapter)
+   --------------------------------------------------------------------------- */
+
+.selected-work--index {
+  padding-top: clamp(5rem, 8vw, 9rem);
+}
+
+.selected-work--index .selected-work__intro {
+  padding-bottom: clamp(3rem, 5vw, 5rem);
+}
+
+body .project-index--compact {
+  padding-bottom: 0;
+  border-top: 1px solid var(--ink);
+}
+
+body .project-index--compact > .project-row {
+  position: relative;
+  top: auto;
+  min-height: 0;
+  margin: 0;
+  overflow: visible;
+  border: 0;
+  border-bottom: 1px solid var(--ink);
+  background: transparent;
+  box-shadow: none;
+  color: var(--ink);
+  transform: none;
+}
+
+.project-index--compact .project-row__summary {
+  display: grid;
+  grid-template-columns: 3rem minmax(0, 6fr) minmax(0, 3.4fr) minmax(0, 2.2fr);
+  align-items: center;
+  gap: 1rem 1.5rem;
+  min-height: 0;
+  padding: clamp(1.25rem, 2vw, 2rem) 0;
+  overflow: visible;
+  isolation: isolate;
+  clip-path: none;
+  will-change: auto;
+  transition: color 380ms var(--ease-out);
+}
+
+.project-index--compact .project-row__summary::before {
+  position: absolute;
+  inset: 0 calc(var(--page-pad) * -1);
+  z-index: -1;
+  background: var(--project-bg);
+  content: "";
+  transform: scaleY(0);
+  transform-origin: 50% 100%;
+  transition: transform 520ms var(--ease-out);
+}
+
+.project-index--compact .project-row__index,
+.project-index--compact .project-row__identity,
+.project-index--compact .project-row__description,
+.project-index--compact .project-row__actions {
+  grid-row: 1;
+  align-self: center;
+}
+
+.project-index--compact .project-row__index {
+  grid-column: 1;
+}
+
+.project-index--compact .project-row__identity {
+  display: flex;
+  grid-column: 2;
+  flex-direction: column;
+  justify-content: center;
+}
+
+.project-index--compact .project-row__title {
+  flex-direction: row;
+  flex-wrap: wrap;
+  gap: 0 0.22em;
+  font-size: clamp(2.3rem, 4.4vw, 5rem);
+  line-height: 0.86;
+}
+
+.project-index--compact .project-row__category {
+  margin-top: 0.7rem;
+}
+
+.project-index--compact .project-row__description {
+  display: block;
+  grid-column: 3;
+  padding: 0;
+  font-size: clamp(0.86rem, 0.98vw, 1rem);
+}
+
+.project-index--compact .project-row__actions {
+  grid-column: 4;
+  justify-self: end;
+  align-items: flex-end;
+  text-align: right;
+}
+
+.project-index--compact .project-row__cover {
+  /* Reset the inherited grid area so the summary box (not an implicit track) is the containing block. */
+  grid-area: auto;
+  position: absolute;
+  top: 50%;
+  right: 26%;
+  z-index: 3;
+  display: block;
+  width: clamp(13rem, 19vw, 20rem);
+  aspect-ratio: 16 / 10;
+  overflow: hidden;
+  border: 1px solid color-mix(in srgb, var(--project-fg) 30%, transparent);
+  opacity: 0;
+  pointer-events: none;
+  transform: translateY(-50%) rotate(-2deg) scale(0.94);
+  transition:
+    opacity 320ms var(--ease-out),
+    transform 520ms var(--ease-out);
+}
+
+.project-index--compact .project-row__cover img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .project-index--compact > .project-row:hover .project-row__summary,
+  .project-index--compact > .project-row[data-project-active="true"] .project-row__summary {
+    color: var(--project-fg);
   }
 
-  .hero__avatar {
-    height: clamp(27rem, 58svh, 34rem);
+  .project-index--compact > .project-row:hover .project-row__summary::before,
+  .project-index--compact > .project-row[data-project-active="true"] .project-row__summary::before {
+    transform: scaleY(1);
+  }
+
+  .project-index--compact > .project-row:hover .project-row__cover,
+  .project-index--compact .project-row__cover:focus-within {
+    opacity: 1;
+    pointer-events: auto;
+    transform: translateY(-50%) rotate(0deg) scale(1);
   }
 }
 
-@media (min-width: 768px) and (max-width: 1023px) {
-  .hero__title {
-    top: clamp(10.5rem, 20svh, 12.5rem);
+.project-index--compact .project-row__cover:focus-within {
+  opacity: 1;
+  pointer-events: auto;
+}
+
+@media (max-width: 1023px) {
+  .project-index--compact .project-row__summary {
+    grid-template-columns: 2.6rem minmax(0, 1fr) auto;
   }
 
-  .hero__title > .hero__title-intro {
-    font-size: clamp(3.25rem, 6.4vw, 5.3rem);
+  .project-index--compact .project-row__description,
+  .project-index--compact .project-row__cover {
+    display: none;
   }
 
-  .hero__title > .hero__title-name {
-    font-size: 14.5vw;
-  }
-
-  .hero-screen {
-    top: 72%;
-    width: 74vw;
-    height: clamp(6.75rem, 12svh, 8rem);
-  }
-
-  .hero-marquee__track {
-    font-size: clamp(1.8rem, 4.5vw, 2.8rem);
-  }
-
-  .hero__avatar {
-    bottom: 6.5rem;
-    height: clamp(28rem, 58svh, 34rem);
+  .project-index--compact .project-row__actions {
+    grid-column: 3;
   }
 }
 
 @media (max-width: 767px) {
-  .hero {
-    min-height: max(100svh, 44rem);
-    padding-top: calc(var(--header-height) + 1rem);
+  .project-index--compact .project-row__summary {
+    grid-template-columns: 2.2rem minmax(0, 1fr);
+    gap: 0.9rem 0.6rem;
+    padding: 1.2rem 0 1.4rem;
   }
 
-  .hero__eyebrow {
-    font-size: 0.56rem;
+  .project-index--compact .project-row__index,
+  .project-index--compact .project-row__identity,
+  .project-index--compact .project-row__actions {
+    grid-row: auto;
   }
 
-  .hero__title {
-    top: calc(var(--header-height) + 2.25rem);
-    right: var(--page-pad);
-    left: var(--page-pad);
+  .project-index--compact .project-row__identity {
+    grid-column: 2;
   }
 
-  .hero__title > .hero__title-intro {
-    font-size: clamp(1.75rem, 8.2vw, 3rem);
-    line-height: 0.88;
+  .project-index--compact .project-row__title {
+    font-size: clamp(2rem, 10vw, 3rem);
   }
 
-  .hero__title > .hero__title-name {
-    font-size: clamp(3rem, 15vw, 5.75rem);
-    line-height: 0.78;
-  }
-
-  .hero-screen {
-    top: 62%;
-    width: 88vw;
-    height: 5.75rem;
-  }
-
-  .hero-screen__viewport {
-    clip-path: polygon(
-      4% 7%,
-      96% 7%,
-      100% 50%,
-      96% 93%,
-      4% 93%,
-      0 50%
-    );
-  }
-
-  .hero-marquee__track {
-    font-size: clamp(1.55rem, 7.2vw, 2.15rem);
-  }
-
-  .hero__avatar {
-    bottom: clamp(7.8rem, 17svh, 10rem);
-    height: clamp(23rem, 56svh, 29.5rem);
-  }
-
-  .hero__footer {
-    right: var(--page-pad);
-    bottom: 1.2rem;
-    left: var(--page-pad);
-  }
-
-  .hero__footer > p {
-    max-width: 92%;
-    font-size: 1rem;
-  }
-}
-
-@media (max-width: 374px) {
-  .hero__avatar {
-    bottom: 10.5rem;
-    height: 21rem;
-  }
-
-  .hero-screen {
-    top: 60%;
-    width: 90vw;
-    height: 5.5rem;
+  .project-index--compact .project-row__actions {
+    grid-column: 2;
+    flex-direction: row;
+    flex-wrap: wrap;
+    justify-self: start;
+    align-items: center;
+    gap: 0.6rem 1.2rem;
+    text-align: left;
   }
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .hero__title > .hero__title-name::after {
-    display: none;
-  }
-
-  .hero-marquee__track,
-  .hero-screen__tilt,
-  .hero__avatar [data-hero-avatar-idle],
-  .hero__avatar [data-hero-avatar-parallax] {
-    transform: none !important;
+  .project-index--compact .project-row__summary::before,
+  .project-index--compact .project-row__cover {
+    transition: none;
   }
 }
 
-@media (hover: none), (pointer: coarse) {
-  .hero__title > .hero__title-name::after {
+/* ---------------------------------------------------------------------------
+   Hero -> work chapter blend (scrubbed in ScrollMotion)
+   --------------------------------------------------------------------------- */
+
+.hero {
+  z-index: 0;
+  transform-origin: 50% 100%;
+  /* Own compositor layer: the scroll parallax moves it without repainting. */
+  will-change: transform;
+}
+
+.hero__fade {
+  position: absolute;
+  inset: 0;
+  z-index: 10;
+  background: var(--ink);
+  opacity: 0;
+  pointer-events: none;
+  will-change: opacity;
+}
+
+.work-chapter {
+  z-index: 1;
+}
+
+.work-chapter__seam {
+  position: absolute;
+  right: 0;
+  bottom: 100%;
+  left: 0;
+  height: clamp(8rem, 34vh, 22rem);
+  background: linear-gradient(
+    to bottom,
+    color-mix(in srgb, var(--ink) 0%, transparent),
+    color-mix(in srgb, var(--ink) 55%, transparent) 55%,
+    var(--ink)
+  );
+  opacity: 0;
+  will-change: opacity;
+  pointer-events: none;
+}
+
+/* The static (reduced-motion / no-WebGL) chapter is paper, so there is nothing to blend into. */
+main:has(> .work-chapter[data-mode="static"]) .hero__fade {
+  display: none;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .hero__fade,
+  .work-chapter__seam {
     display: none;
+  }
+}
+
+.work-chapter__veil {
+  position: absolute;
+  top: 0;
+  right: 0;
+  left: 0;
+  z-index: 2;
+  height: 70svh;
+  background: linear-gradient(
+    to bottom,
+    var(--ink),
+    color-mix(in srgb, var(--ink) 70%, transparent) 35%,
+    transparent
+  );
+  will-change: opacity;
+  pointer-events: none;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .work-chapter__veil {
+    display: none;
+  }
+}
+
+/* Footer: name / links / year */
+@media (min-width: 768px) {
+  .site-footer {
+    grid-template-columns: 1fr auto 1fr;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .page-loader__halo,
+  .page-loader__beam::after,
+  .page-loader__ray,
+  .page-loader[data-state="done"] .page-loader__prism::after {
+    animation: none;
   }
 }
