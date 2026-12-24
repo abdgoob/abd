@@ -143,7 +143,7 @@ export function createGlassEngine(canvas: HTMLCanvasElement, { maxDpr }: { maxDp
       x = lerp(x, (b.x + b.w * 0.5 - f.width / 2) * k, st);
       y = lerp(y, (f.height / 2 - (b.y + b.h * 0.5)) * k, st);
       s = lerp(s, (b.h * k) / 2, st);
-      z += Math.sin(Math.PI * st) * 1.1;
+      z += Math.sin(Math.PI * st) * 0.7;
     }
     ry += f.spin;
 
@@ -239,9 +239,32 @@ export function createGlassEngine(canvas: HTMLCanvasElement, { maxDpr }: { maxDp
   canvas.addEventListener("webglcontextlost", onLost);
   canvas.addEventListener("webglcontextrestored", onRestored);
 
+  /**
+   * Marks everything drawn so far and returns a check that turns true once the GPU has finished
+   * it (a WebGL2 fence, polled without blocking; WebGL1 assumes a few frames). The first frames at
+   * a new size can take the GPU a while, and until they finish the canvas shows nothing new.
+   */
+  const settled = () => {
+    const gl = renderer.getContext();
+    if (typeof WebGL2RenderingContext !== "undefined" && gl instanceof WebGL2RenderingContext) {
+      let sync: WebGLSync | null = gl.fenceSync(gl.SYNC_GPU_COMMANDS_COMPLETE, 0);
+      gl.flush();
+      return () => {
+        if (!sync) return true;
+        if (gl.getSyncParameter(sync, gl.SYNC_STATUS) !== gl.SIGNALED) return false;
+        gl.deleteSync(sync);
+        sync = null;
+        return true;
+      };
+    }
+    let frames = 0;
+    return () => ++frames > 3;
+  };
+
   return {
     draw,
     snapshot,
+    settled,
     /** Compiles both passes up front (in parallel where supported), so no frame stalls on it. */
     compile: () => renderer.compileAsync(scene, camera),
     get lost() {

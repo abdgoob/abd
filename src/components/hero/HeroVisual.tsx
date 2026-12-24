@@ -11,9 +11,17 @@ type PosterWindow = Window & { __heroGlassPoster?: (bleed: number) => string | n
 
 /** The engine gets this long to load before the intro falls back to the still poster. */
 const ENGINE_TIMEOUT_MS = 2500;
-/** From the loader into the slot: the A turns and arcs toward the viewer on the way. */
-const LANDING_S = 1.6;
+/** From the loader into the slot: the A arcs toward the viewer on the way. */
+const LANDING_S = 2.3;
 const TURN = Math.PI * 2;
+/**
+ * In the loader the A makes one slow, full turn in step with the countdown, so it faces front
+ * again as the count reaches zero. If it takes over too late for that (less than this much of
+ * the countdown left), it makes its turn on the way into the name instead.
+ */
+const MIN_TURN_SHARE = 0.3;
+/** Studio light in the loader: closer to the night ambience of its dark room than the paper. */
+const LOADER_NIGHT = 0.6;
 
 const clamp01 = (value: number) => Math.min(1, Math.max(0, value));
 const smooth = (value: number) => {
@@ -46,8 +54,9 @@ function canUseWebgl() {
  * or with Save-Data, a pre-rendered poster of the same letter stands in.
  *
  * While the page loader is up, the same A stands in the loader's prism (above it, in the fixed
- * layer), taking over from the loader's still render of it and turning slowly in the light.
- * When loading is done it turns once more and lands in its slot in the name.
+ * layer), taking over from the loader's still render of it and turning once, slowly, in step with
+ * the countdown. The still stays fully visible until the live A is drawn over it, on the same
+ * clock, so the letter never blinks out. When loading is done it lands in its slot in the name.
  */
 export function HeroVisual() {
   const rootRef = useRef<HTMLDivElement>(null);
@@ -65,6 +74,7 @@ export function HeroVisual() {
     const grounds = Array.from(hero.querySelectorAll<HTMLElement>("[data-hero-glass-ground]"));
     const loaderEl = document.querySelector<HTMLElement>(".page-loader");
     const loaderBox = loaderEl?.querySelector<HTMLElement>("[data-loader-glass-box]") ?? null;
+    const loaderPoster = loaderEl?.querySelector<HTMLElement>("[data-loader-poster]") ?? null;
     const saveData = Boolean((navigator as ConnectionNavigator).connection?.saveData);
     const staticMode = reducedMotion || saveData || !canUseWebgl();
 
@@ -76,7 +86,14 @@ export function HeroVisual() {
     // value: 1 in the loader, 0 in the slot. spin: extra turn. appear: fade-in over the still.
     const stage = { value: 0, spin: 0, appear: 1 };
     let inLoader = false;
-    let spinClock = 0;
+    // Countdown progress (0..1) when the live A took over: its turn spans the rest of the count.
+    let turnFrom = -1;
+    let posterWritten = "";
+    let fadeWritten = "";
+    // The live A fades in over the still only once the GPU has finished drawing it (see settled).
+    let gpuSettled: (() => boolean) | null = null;
+    let warmSince = 0;
+    let appearing = false;
     const cleanups: Array<() => void> = [];
 
     root.dataset.motionProfile = staticMode ? "static" : "animated";
@@ -112,14 +129,16 @@ export function HeroVisual() {
       if (introStarted) return;
       introStarted = true;
       if (inLoader) {
-        // Land: finish the current turn plus at least half another, ending at rest.
+        // Land: finish the turn (all of it, if there was no time for it in the loader) and settle
+        // to rest in the slot.
         inLoader = false;
-        const target = TURN * Math.ceil(stage.spin / TURN + 0.6);
+        // (If the live A had not taken over yet, it does so now, quickly, before the loader goes.)
+        beginAppear(0.3);
         gsap.to(stage, {
           value: 0,
-          spin: target,
+          spin: TURN,
           duration: LANDING_S,
-          ease: "power3.inOut",
+          ease: "power2.inOut",
           onUpdate: markDirty,
           onComplete: () => {
             stage.spin = 0;
@@ -288,10 +307,11 @@ export function HeroVisual() {
       pointer.x = Math.abs(pointer.tx - nx) < 0.0005 ? pointer.tx : nx;
       pointer.y = Math.abs(pointer.ty - ny) < 0.0005 ? pointer.ty : ny;
 
-      if (inLoader) {
-        // A slow turn in the light that eases in from rest (and so from the still render).
-        spinClock += dt;
-        stage.spin = 0.55 * (spinClock - 0.9 * (1 - Math.exp(-spinClock / 0.9)));
+      if (inLoader && appearing && turnFrom >= 0 && turnFrom <= 1 - MIN_TURN_SHARE) {
+        // One full turn over the rest of the countdown, eased so it never jumps with the count.
+        const share = clamp01((loaderProgress() - turnFrom) / (1 - turnFrom));
+        const goal = TURN * smooth(share);
+        stage.spin += (goal - stage.spin) * (1 - Math.exp(-dt * 6));
         dirty = true;
       }
 
@@ -322,11 +342,11 @@ export function HeroVisual() {
       frame.intro = intro.value;
       frame.lift = lift;
       frame.flight = flight;
-      frame.opacity = opacity * stage.appear;
+      frame.opacity = opacity;
       frame.stage = stage.value;
       frame.stageBox = layout.stageBox;
       frame.spin = stage.spin;
-      frame.night = fly ? smooth((q - 0.35) / 0.65) : 0;
+      frame.night = Math.max(fly ? smooth((q - 0.35) / 0.65) : 0, LOADER_NIGHT * stage.value);
 
       if (overlayMode) {
         // Where the hero (and so the slot) is on screen: it lags the scroll by HERO_PARALLAX.
@@ -341,6 +361,30 @@ export function HeroVisual() {
       }
       engine.draw(frame, now);
 
+      // In the loader the live A is drawn hidden until the GPU has caught up with it (its first
+      // frames at full-screen size can take a while), then fades in over the still.
+      if (inLoader && !appearing) {
+        if (!gpuSettled) {
+          gpuSettled = engine.settled();
+          warmSince = now;
+        } else if (gpuSettled() || now - warmSince > 2000) beginAppear(0.7);
+      }
+      const fade = stage.appear >= 1 ? "" : stage.appear.toFixed(3);
+      if (fade !== fadeWritten) {
+        fadeWritten = fade;
+        canvas.style.opacity = fade;
+      }
+
+      // The loader's still A fades only once the live A drawn over it is half in, in this same
+      // frame: if the main thread stalls, both hold, so the letter can never blink out.
+      if (loaderPoster) {
+        const still = (1 - clamp01((stage.appear - 0.5) / 0.5)).toFixed(3);
+        if (still !== posterWritten) {
+          posterWritten = still;
+          loaderPoster.style.opacity = still;
+        }
+      }
+
       // The avatar's shift and the glass's ground light: written only when they change.
       const shift = `translate3d(${frame.shiftX.toFixed(2)}px,${frame.shiftY.toFixed(2)}px,0)`;
       if (avatarShift && shift !== shiftWritten) {
@@ -353,6 +397,18 @@ export function HeroVisual() {
         grounds.forEach((el) => (el.style.opacity = ground));
       }
     };
+
+    function loaderProgress() {
+      const value = Number.parseFloat(loaderEl?.style.getPropertyValue("--loader-p") ?? "");
+      return Number.isFinite(value) ? clamp01(value) : 0;
+    }
+
+    function beginAppear(duration: number) {
+      if (appearing) return;
+      appearing = true;
+      turnFrom = loaderProgress();
+      gsap.to(stage, { appear: 1, duration, ease: "sine.inOut", onUpdate: markDirty });
+    }
 
     gsap.ticker.add(tick);
     cleanups.push(() => gsap.ticker.remove(tick));
@@ -392,7 +448,6 @@ export function HeroVisual() {
           stage.appear = 0;
           overlay.dataset.stage = "loader";
           loaderEl.dataset.glass = "live";
-          gsap.to(stage, { appear: 1, duration: 0.45, ease: "power1.out", onUpdate: markDirty });
         }
         tick();
         window.clearTimeout(timeout);
@@ -422,6 +477,7 @@ export function HeroVisual() {
       gsap.killTweensOf(intro);
       gsap.killTweensOf(stage);
       if (loaderEl) delete loaderEl.dataset.glass;
+      if (loaderPoster) loaderPoster.style.opacity = "";
       cleanups.forEach((fn) => fn());
       engine?.dispose();
       engine = null;
