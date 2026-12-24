@@ -16,10 +16,15 @@ const LANDING_S = 2.3;
 const TURN = Math.PI * 2;
 /**
  * In the loader the A makes one slow, full turn in step with the countdown, so it faces front
- * again as the count reaches zero. If it takes over too late for that (less than this much of
- * the countdown left), it makes its turn on the way into the name instead.
+ * again as the count reaches zero. It is steered by its speed rather than placed: it follows the
+ * countdown, never stops while the count waits on loading (it keeps a slow drift, fading out as
+ * the count ends), and is never spun faster than SPIN_MAX. Whatever is left of the turn when the
+ * count ends, it finishes on the way into the name.
  */
-const MIN_TURN_SHARE = 0.3;
+const SPIN_DRIFT = 0.5; // rad/s
+const SPIN_MAX = 3.2; // rad/s
+const SPIN_GAIN = 2; // how firmly it follows its goal (1/s)
+const SPIN_RESPONSE = 6; // how quickly its speed changes (1/s); with the gain, barely overshoots
 /** Studio light in the loader: closer to the night ambience of its dark room than the paper. */
 const LOADER_NIGHT = 0.6;
 
@@ -88,6 +93,9 @@ export function HeroVisual() {
     let inLoader = false;
     // Countdown progress (0..1) when the live A took over: its turn spans the rest of the count.
     let turnFrom = -1;
+    let spinSpeed = 0;
+    // Where the turn ends once loading is done (a whole number of turns), or -1 before that.
+    let landingTarget = -1;
     let posterWritten = "";
     let fadeWritten = "";
     // The live A fades in over the still only once the GPU has finished drawing it (see settled).
@@ -129,19 +137,18 @@ export function HeroVisual() {
       if (introStarted) return;
       introStarted = true;
       if (inLoader) {
-        // Land: finish the turn (all of it, if there was no time for it in the loader) and settle
-        // to rest in the slot.
+        // Land: finish the turn (all of it, if there was no time for it in the loader), carrying
+        // on at its current speed, and settle to rest in the slot.
         inLoader = false;
         // (If the live A had not taken over yet, it does so now, quickly, before the loader goes.)
         beginAppear(0.3);
+        landingTarget = TURN * Math.max(1, Math.round(stage.spin / TURN));
         gsap.to(stage, {
           value: 0,
-          spin: TURN,
           duration: LANDING_S,
           ease: "power2.inOut",
           onUpdate: markDirty,
           onComplete: () => {
-            stage.spin = 0;
             delete overlay.dataset.stage;
             markDirty();
           },
@@ -307,11 +314,30 @@ export function HeroVisual() {
       pointer.x = Math.abs(pointer.tx - nx) < 0.0005 ? pointer.tx : nx;
       pointer.y = Math.abs(pointer.ty - ny) < 0.0005 ? pointer.ty : ny;
 
-      if (inLoader && appearing && turnFrom >= 0 && turnFrom <= 1 - MIN_TURN_SHARE) {
-        // One full turn over the rest of the countdown, eased so it never jumps with the count.
-        const share = clamp01((loaderProgress() - turnFrom) / (1 - turnFrom));
-        const goal = TURN * smooth(share);
-        stage.spin += (goal - stage.spin) * (1 - Math.exp(-dt * 6));
+      if ((inLoader && appearing) || landingTarget >= 0) {
+        // Steer the turn by its speed, so it never stops, jumps or snaps (see SPIN_DRIFT).
+        let goal: number;
+        let floor: number;
+        if (landingTarget >= 0) {
+          goal = landingTarget;
+          floor = -SPIN_MAX;
+        } else {
+          const share = turnFrom < 1 ? clamp01((loaderProgress() - turnFrom) / (1 - turnFrom)) : 1;
+          goal = TURN * share;
+          floor = SPIN_DRIFT * (1 - share);
+        }
+        const wanted = Math.min(SPIN_MAX, Math.max(floor, (goal - stage.spin) * SPIN_GAIN));
+        spinSpeed += (wanted - spinSpeed) * (1 - Math.exp(-dt * SPIN_RESPONSE));
+        stage.spin += spinSpeed * dt;
+        if (
+          landingTarget >= 0 && stage.value === 0 &&
+          Math.abs(goal - stage.spin) < 0.0005 && Math.abs(spinSpeed) < 0.001
+        ) {
+          // At rest in the slot: whole turns are the rest pose.
+          stage.spin = 0;
+          spinSpeed = 0;
+          landingTarget = -1;
+        }
         dirty = true;
       }
 
