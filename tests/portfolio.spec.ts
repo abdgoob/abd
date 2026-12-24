@@ -40,7 +40,7 @@ const whatsappUrl = "https://wa.me/923342239574";
 const calendlyUrl = "https://calendly.com/availabdullah/30min";
 
 async function waitForExperience(page: Page) {
-  await expect(page.locator(".page-loader")).toBeHidden({ timeout: 9_000 });
+  await expect(page.locator(".page-loader")).toBeHidden({ timeout: 15_000 });
   await expect(page.locator("body")).toHaveAttribute("data-experience-ready", "true");
 }
 
