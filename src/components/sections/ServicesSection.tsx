@@ -5,7 +5,6 @@ export function ServicesSection() {
     <section id="services" className="services-section home-section" aria-labelledby="services-title">
       <div className="section-heading section-heading--light">
         <p>What I build</p>
-        <p>Focused services / Built end to end</p>
       </div>
       <div className="home-section__intro">
         <h2 id="services-title">Premium web experiences with the whole system considered.</h2>
@@ -16,7 +15,7 @@ export function ServicesSection() {
       </div>
       <div className="service-list">
         {services.map((service) => (
-          <article className="service-row cursor-target" key={service.index} data-service-item>
+          <article className="service-row" key={service.index} data-service-item>
             <span>{service.index}</span>
             <h3>{service.title}</h3>
             <p>{service.description}</p>

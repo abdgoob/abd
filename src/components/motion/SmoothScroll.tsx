@@ -28,8 +28,10 @@ export function SmoothScroll() {
     }
 
     const { gsap, ScrollTrigger } = getGsap();
+    // Frame-rate independent damping (lerp) feels continuous on wheels, trackpads and
+    // high-refresh displays alike; touch keeps the platform's native momentum.
     const lenis = new Lenis({
-      duration: 1.15,
+      lerp: 0.085,
       smoothWheel: true,
       syncTouch: false,
       wheelMultiplier: 0.94,
@@ -39,7 +41,6 @@ export function SmoothScroll() {
     const updateScroll = ({ velocity }: { velocity: number }) => {
       const clamped = Math.max(-36, Math.min(36, velocity));
       const normalized = Math.max(-1, Math.min(1, clamped / 18));
-      document.documentElement.style.setProperty("--scroll-velocity", normalized.toFixed(4));
       ScrollTrigger.update();
       window.dispatchEvent(
         new CustomEvent("portfolio:scroll-velocity", {
@@ -74,7 +75,9 @@ export function SmoothScroll() {
     };
 
     lenis.on("scroll", updateScroll);
-    gsap.ticker.add(tick);
+    // Scroll first, before GSAP renders tweens in the same tick: every scroll read then
+    // happens before any style write, so the browser never has to recalculate styles twice.
+    gsap.ticker.add(tick, false, true);
     gsap.ticker.lagSmoothing(0);
     window.addEventListener("portfolio:scroll-to", handleScrollRequest);
     window.addEventListener("portfolio:scroll-lock", handleScrollLock);
@@ -87,7 +90,6 @@ export function SmoothScroll() {
       window.removeEventListener("portfolio:scroll-lock", handleScrollLock);
       window.removeEventListener("portfolio:layout-change", handleLayout);
       document.removeEventListener("visibilitychange", handleVisibility);
-      document.documentElement.style.removeProperty("--scroll-velocity");
       gsap.ticker.remove(tick);
       lenis.destroy();
     };

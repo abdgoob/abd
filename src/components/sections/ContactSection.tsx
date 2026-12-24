@@ -10,7 +10,7 @@ export function ContactSection() {
         <nav className="contact-section__actions" aria-label="Contact options">
           <a
             href={site.calendlyUrl}
-            className="contact-section__action contact-section__action--primary cursor-target"
+            className="contact-section__action contact-section__action--primary"
             target="_blank"
             rel="noopener noreferrer"
             data-contact-action="calendly"
@@ -21,7 +21,7 @@ export function ContactSection() {
           {site.whatsappUrl ? (
             <a
               href={site.whatsappUrl}
-              className="contact-section__action contact-section__action--secondary cursor-target"
+              className="contact-section__action contact-section__action--secondary"
               target="_blank"
               rel="noopener noreferrer"
               data-contact-action="whatsapp"
@@ -34,9 +34,9 @@ export function ContactSection() {
       </div>
       {site.email || site.linkedinUrl ? (
         <div className="contact-section__secondary">
-          {site.email ? <a className="cursor-target" href={`mailto:${site.email}`}>Email</a> : null}
+          {site.email ? <a href={`mailto:${site.email}`}>Email</a> : null}
           {site.linkedinUrl ? (
-            <a className="cursor-target" href={site.linkedinUrl} target="_blank" rel="noopener noreferrer">LinkedIn</a>
+            <a href={site.linkedinUrl} target="_blank" rel="noopener noreferrer">LinkedIn</a>
           ) : null}
         </div>
       ) : null}

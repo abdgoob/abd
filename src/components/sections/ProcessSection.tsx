@@ -5,7 +5,6 @@ export function ProcessSection() {
     <section id="process" className="process-section home-section" aria-labelledby="process-title">
       <div className="section-heading">
         <p>How I work</p>
-        <p>Clear, direct, collaborative</p>
       </div>
       <div className="home-section__intro">
         <h2 id="process-title">A simple process. No disappearing act.</h2>
@@ -16,7 +15,7 @@ export function ProcessSection() {
       </div>
       <ol className="process-list">
         {processSteps.map((step) => (
-          <li className="process-row cursor-target" key={step.index} data-process-item>
+          <li className="process-row" key={step.index} data-process-item>
             <span>{step.index}</span>
             <h3>{step.title}</h3>
             <p>{step.body}</p>
@@ -25,7 +24,7 @@ export function ProcessSection() {
       </ol>
       {site.whatsappUrl ? (
         <a
-          className="section-cta cursor-target"
+          className="section-cta"
           href={site.whatsappUrl}
           target="_blank"
           rel="noopener noreferrer"

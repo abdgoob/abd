@@ -32,7 +32,7 @@ export function AnchorNavigation() {
       const target = destinationForHash(hash);
       if (!target) return;
       const header = document.querySelector<HTMLElement>("[data-site-header]");
-      const offset = target.id === "home" || target.id === "main-content"
+      const offset = target.id === "home" || target.id === "main-content" || target.hasAttribute("data-anchor-flush")
         ? 0
         : (header?.getBoundingClientRect().height ?? 72) + 12;
       const top = Math.max(0, target.getBoundingClientRect().top + window.scrollY - offset);
@@ -70,7 +70,11 @@ export function AnchorNavigation() {
       if (window.location.hash !== url.hash) {
         window.history.pushState(null, "", url.hash);
       }
-      scrollToHash(url.hash, false, anchor.classList.contains("skip-link"));
+      scrollToHash(
+        url.hash,
+        false,
+        anchor.classList.contains("skip-link") || anchor.hasAttribute("data-focus-target"),
+      );
     };
 
     const handleHistory = () => scrollToHash(window.location.hash || "#home", false);
