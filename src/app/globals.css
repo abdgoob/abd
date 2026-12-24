@@ -358,7 +358,9 @@ body:not([data-loaded="true"]) .site-header::before {
 }
 
 .hero__title > .hero__title-intro {
-  margin: 0 0 0.09em;
+  /* The reveal mask clips at the line box: room below it keeps the comma's tail. */
+  margin: 0 0 -0.09em;
+  padding-bottom: 0.18em;
   font-size: 0.43em;
   letter-spacing: -0.065em;
   line-height: 0.86;

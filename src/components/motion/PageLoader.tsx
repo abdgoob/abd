@@ -74,7 +74,8 @@ export function PageLoader() {
       // The header only slides: it is off screen at the start, and fading it would briefly make
       // it a backdrop root (its blur would sample nothing, then pop).
       gsap.set(ENTRANCE.header, { yPercent: -110 });
-      gsap.set(ENTRANCE.title, { yPercent: 112 });
+      // Far enough down to clear the taller mask of "Hi, I'm" (it keeps room for the comma).
+      gsap.set(ENTRANCE.title, { yPercent: 135 });
       gsap.set(ENTRANCE.avatar, { clipPath: "inset(100% 0 0 0)", yPercent: 6 });
       gsap.set(ENTRANCE.support, { y: 24, opacity: 0 });
     }
