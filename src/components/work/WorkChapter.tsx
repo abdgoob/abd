@@ -147,6 +147,7 @@ export function WorkChapter({ items, whatsappUrl, indexHref = "#all-work" }: Wor
               featured={prismFeatures}
               statement={STATEMENT}
               statementNote={positioning.supporting}
+              statementImage="/media/hero/glass-a.webp"
               skipHref={indexHref}
               contactHref={whatsappUrl}
               onOpenCaseStudy={openCaseStudy}

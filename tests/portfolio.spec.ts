@@ -613,6 +613,34 @@ test("WebGL work chapter pins a carousel of every project when supported", async
   await page.getByRole("button", { name: "Next project" }).click();
   await expect(chapter.locator(".psx-count span").first()).toHaveText(/^02 \/ 08$/);
   await expect(page.locator("html")).toHaveAttribute("data-header-tone", "invert");
+
+  // The statement sheet is a dark prism room: no wireframe triangle, the glass A refracting the
+  // light, gradient lines written by a spectral edge, and the header stays light over it.
+  const sheet = chapter.locator(".psx-sheet");
+  await expect(sheet.locator(".psx-tri")).toHaveCount(0);
+  await expect(sheet.locator(".psx-prism__glass img")).toHaveAttribute("loading", "lazy");
+  await expect(sheet.locator(".psx-prism__spectrum i")).toHaveCount(6);
+  for (const fraction of [0.5, 0.55, 0.6, 0.65, 0.7]) {
+    await chapter.evaluate((element, at) => {
+      const span = (element as HTMLElement).offsetHeight - window.innerHeight;
+      window.dispatchEvent(
+        new CustomEvent("portfolio:scroll-to", {
+          detail: { top: element.getBoundingClientRect().top + window.scrollY + span * at, immediate: true },
+        }),
+      );
+    }, fraction);
+    await page.waitForTimeout(250);
+    const written = await sheet.evaluate((element) =>
+      getComputedStyle(element).visibility === "visible" &&
+      Number(getComputedStyle(element.querySelector(".psx-prism__inner")!).opacity) > 0.99,
+    );
+    if (written) break;
+  }
+  await expect(sheet).toHaveCSS("visibility", "visible");
+  expect(await sheet.locator(".psx-sheet__room").evaluate((element) => getComputedStyle(element).backgroundImage)).toContain("gradient");
+  await expect(sheet.locator(".psx-line__text")).toHaveText(["Small-team speed.", "Studio-level care."]);
+  await expect(chapter.locator(".psx-stage")).toHaveAttribute("data-tone", "normal");
+  await expect(page.locator("html")).toHaveAttribute("data-header-tone", "invert");
 });
 
 test("reduced motion keeps the hero static and inline work usable", async ({

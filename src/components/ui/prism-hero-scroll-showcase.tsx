@@ -65,6 +65,7 @@ export type PrismLabels = {
   featured: string
   visit: string
   skip: string
+  statement: string
 }
 
 export type PrismHeroScrollShowcaseProps = {
@@ -73,9 +74,11 @@ export type PrismHeroScrollShowcaseProps = {
   /** Giant word the camera flies through, repeated behind the showcase. */
   portalWord?: string
   projects: PrismProject[]
-  /** Lines revealed on the inverted wipe, one box per line. */
+  /** Lines revealed on the statement sheet (a dark prism room), one per line. */
   statement?: string[]
   statementNote?: string
+  /** The glass A render that refracts the light on the statement sheet. */
+  statementImage?: string
   /** Curved screens in the closing showcase. */
   featured?: PrismFeature[]
   /** Any CSS color for the prism, lit grid cells and scramble flash. */
@@ -110,6 +113,9 @@ export type PrismHeroScrollShowcaseProps = {
 }
 
 
+/** The statement sheet's spectrum, top to bottom (the loader's muted rays). */
+const SPECTRUM = ["#c8587a", "#c98a4e", "#c9b45e", "#4fa886", "#4f86c0", "#7d52c0"]
+
 const DEFAULT_LABELS: PrismLabels = {
   carousel: "Selected projects",
   prev: "Previous project",
@@ -122,6 +128,7 @@ const DEFAULT_LABELS: PrismLabels = {
   featured: "Featured",
   visit: "Visit site",
   skip: "Skip to all projects",
+  statement: "Approach",
 }
 
 const clamp01 = (v: number) => (v < 0 ? 0 : v > 1 ? 1 : v)
@@ -271,16 +278,29 @@ const CSS = `
 .psx-probe{position:absolute;width:0;height:0;visibility:hidden;pointer-events:none}
 .psx-skip{position:absolute;left:var(--page-pad,20px);top:calc(var(--header-height,4.6rem) + .5rem);z-index:6;padding:.6rem .8rem;background:var(--psx-fg);color:var(--psx-bg);transform:translateY(-200%);opacity:0;transition:transform .2s ease,opacity .2s ease}
 .psx-skip:focus{transform:none;opacity:1}
-.psx-sheet{position:absolute;inset:0;background:var(--psx-fg);color:var(--psx-bg);transform:translate3d(0,100%,0);visibility:hidden;will-change:transform,clip-path;overflow:hidden}
-.psx-sheet::before{content:"";position:absolute;inset:0;background-image:radial-gradient(circle,color-mix(in srgb,var(--psx-bg) 22%,transparent) 1px,transparent 1.5px);background-size:120px 120px;background-position:60px 60px}
-.psx-tri{position:absolute;right:8%;top:50%;width:min(46vw,620px);transform:translateY(-50%);opacity:.3;animation:psx-spin 26s linear infinite}
-.psx-tri path{fill:none;stroke:currentColor;stroke-width:1.2;vector-effect:non-scaling-stroke}
-@keyframes psx-spin{from{transform:translateY(-50%) rotateY(0) rotateZ(0)}to{transform:translateY(-50%) rotateY(360deg) rotateZ(12deg)}}
-.psx-copy{position:absolute;left:clamp(20px,12vw,220px);top:50%;transform:translateY(-50%);display:flex;flex-direction:column;gap:10px;max-width:min(calc(100% - 40px),900px)}
-.psx-line{display:block;width:fit-content;background:var(--psx-bg);color:var(--psx-fg);font-weight:700;letter-spacing:-.065em;line-height:.95;font-size:clamp(2.6rem,7vw,7.6rem);padding:.08em .22em .14em .14em;clip-path:inset(0 100% 0 0)}
-.psx-note{margin:22px 0 0;font-size:clamp(.95rem,1.2vw,1.2rem);letter-spacing:-.025em;line-height:1.35;color:color-mix(in srgb,var(--psx-bg) 78%,transparent);max-width:34rem;opacity:0}
+.psx-sheet{position:absolute;inset:0;background:#0f0a16;color:#e6e0ea;transform:translate3d(0,100%,0);visibility:hidden;will-change:transform,clip-path;overflow:hidden}
+/* The room's light lives on its own layer: painted once, never again while the sheet wipes. */
+.psx-sheet__room{position:absolute;inset:0;background:radial-gradient(55% 60% at 72% 50%,rgba(110,50,170,.16),transparent 70%),radial-gradient(120% 90% at 50% 45%,#191022 0%,#0f0a16 60%,#08060c 100%);will-change:transform;pointer-events:none}
+.psx-prism{position:absolute;right:clamp(24px,7vw,140px);top:50%;width:min(30vw,440px);aspect-ratio:321/297;transform:translateY(-50%);pointer-events:none}
+.psx-prism__halo{position:absolute;inset:-30% -25%;border-radius:50%;background:radial-gradient(closest-side,rgba(120,60,190,.3),rgba(120,60,190,.08) 55%,transparent);opacity:.35;will-change:opacity}
+.psx-prism__floor{position:absolute;left:8%;right:8%;bottom:-14%;height:16%;border-radius:50%;background:radial-gradient(closest-side,rgba(150,110,210,.3),rgba(150,110,210,.07) 60%,transparent)}
+.psx-prism__beam{position:absolute;top:58%;right:83%;width:100vw;height:1px;background:linear-gradient(90deg,transparent 76%,rgba(236,230,244,.3) 90%,rgba(236,230,244,.8));box-shadow:0 0 8px rgba(200,175,235,.25);transform:rotate(-7deg);transform-origin:100% 50%}
+.psx-prism__inner{position:absolute;top:58%;left:17%;width:45%;height:2px;background:linear-gradient(90deg,rgba(240,234,246,.8),rgba(200,178,228,.55) 60%,rgba(200,178,228,.2));box-shadow:0 0 8px rgba(200,178,228,.35);transform:rotate(-6.7deg);transform-origin:0 50%;opacity:0;will-change:opacity}
+.psx-prism__spectrum{position:absolute;top:50%;left:62%;width:46vw;height:0}
+.psx-prism__spectrum i{position:absolute;top:0;left:0;width:100%;height:2px;margin-top:-1px;background:linear-gradient(90deg,var(--ray),color-mix(in srgb,var(--ray) 35%,transparent) 70%,transparent);box-shadow:0 0 6px color-mix(in srgb,var(--ray) 35%,transparent);opacity:.8;transform-origin:0 50%;transform:rotate(calc(-4deg + var(--i) * 2.6deg)) scaleX(.002);will-change:transform}
+.psx-prism__glass{position:absolute;inset:4.04% 3.74%;will-change:transform}
+.psx-prism__glass img{position:absolute;inset:-18%;width:136%;height:136%;object-fit:contain;filter:drop-shadow(0 1.2rem 2.4rem rgba(60,20,110,.4)) brightness(.88) saturate(.9);user-select:none}
+.psx-copy{position:absolute;will-change:opacity;left:clamp(20px,9vw,180px);top:50%;transform:translateY(-50%);display:flex;flex-direction:column;align-items:flex-start;gap:.04em;max-width:min(calc(100% - 40px),56vw);font-size:clamp(2.4rem,5.2vw,6.2rem)}
+.psx-kicker{margin:0 0 1.6rem;font-size:.66rem;color:#a68bc4}
+.psx-line{position:relative;display:block;width:fit-content}
+.psx-line__text{position:relative;display:block;padding:.02em .06em .12em 0;font-weight:800;letter-spacing:-.065em;line-height:.92;color:transparent;clip-path:inset(0 100% 0 0);isolation:isolate}
+.psx-line__text::before,.psx-line__text::after{content:attr(data-text);content:attr(data-text) / "";position:absolute;inset:0;padding:inherit}
+.psx-line__text::before{z-index:-1;color:#1c1028;text-shadow:0 .01em 0 #2a1a3c,0 .02em 0 #251636,0 .03em 0 #1f1230,0 .05em .06em rgba(0,0,0,.45),0 .12em .3em rgba(90,40,150,.35)}
+.psx-line__text::after{background:linear-gradient(180deg,#f3eef7 0%,#d6c9e4 48%,#9c80c0 100%);-webkit-background-clip:text;background-clip:text;color:transparent}
+.psx-line__track{position:absolute;inset:0;transform:translate3d(0,0,0);pointer-events:none;will-change:transform}
+.psx-line__edge{position:absolute;left:-1px;top:8%;bottom:14%;width:3px;background:linear-gradient(180deg,#c8587a,#c98a4e,#c9b45e,#4fa886,#4f86c0,#7d52c0);box-shadow:0 0 14px rgba(190,160,235,.7),0 0 3px #fff;opacity:0}
+.psx-note{margin:1.4rem 0 0;font-size:clamp(.95rem,1.2vw,1.2rem);letter-spacing:-.025em;line-height:1.35;color:#9d8fb2;max-width:34rem;opacity:0}
 .psx-ticks{position:absolute;left:clamp(14px,2.4vw,38px);top:22%;height:26%;width:60px;z-index:4;font-size:.56rem;font-weight:700;letter-spacing:.02em;transition:color .35s ease;pointer-events:none}
-.psx-stage[data-tone="invert"] .psx-ticks{color:var(--psx-bg)}
 .psx-ticks i{position:absolute;left:0;height:1px;width:7px;background:currentColor;opacity:.45}
 .psx-ticks i.big{width:13px;opacity:.9}
 .psx-ticks b{position:absolute;left:0;top:0;width:18px;height:2px;background:currentColor;will-change:transform}
@@ -319,7 +339,9 @@ const CSS = `
 }
 @media (max-width:760px){
   .psx-gizmo,.psx-ticks{display:none}
-  .psx-copy{left:20px}
+  .psx-copy{left:20px;top:auto;bottom:12svh;transform:none;max-width:calc(100% - 40px);font-size:clamp(2.4rem,11vw,3.6rem)}
+  .psx-prism{right:auto;left:50%;top:calc(var(--header-height,4.6rem) + 4svh);width:min(48vw,30svh);transform:translateX(-50%)}
+  .psx-prism__spectrum{width:60vw}
   .psx-meta{bottom:84px}
   .psx-title{font-size:clamp(2.1rem,11vw,3.2rem)}
   .psx-desc{display:none}
@@ -417,6 +439,7 @@ export function PrismHeroScrollShowcase({
   projects,
   statement = DEFAULT_STATEMENT,
   statementNote,
+  statementImage,
   featured = NO_FEATURES,
   accent = "var(--bronze, #826f50)",
   beats,
@@ -815,7 +838,6 @@ export function PrismHeroScrollShowcase({
     // State
     let activeIdx = 0
     let screenIdx = 0
-    let tone = "normal"
     let headerTone = ""
     let pSmooth = 0
     let carPos = 0
@@ -1010,6 +1032,48 @@ export function PrismHeroScrollShowcase({
     }
 
     const lines = copyRef.current ? Array.from(copyRef.current.querySelectorAll<HTMLElement>(".psx-line")) : []
+    const lineTexts = lines.map((line) => line.querySelector<HTMLElement>(".psx-line__text") ?? line)
+    const lineTracks = lines.map((line) => line.querySelector<HTMLElement>(".psx-line__track"))
+    const lineEdges = lines.map((line) => line.querySelector<HTMLElement>(".psx-line__edge"))
+    // The prism's light is written straight onto its parts (no inherited custom property), so
+    // a change touches only their own compositor layers and never repaints the sheet.
+    const prismHalo = sheet.querySelector<HTMLElement>(".psx-prism__halo")
+    const prismInner = sheet.querySelector<HTMLElement>(".psx-prism__inner")
+    const prismRays = Array.from(sheet.querySelectorAll<HTMLElement>(".psx-prism__spectrum i"))
+
+    // The first paint of the statement costs one long GPU frame (raster programs and display-size
+    // glyphs are built on first use). Pay it once, at an idle moment after the entrance while the
+    // chapter is still below the fold: the sheet is shown fully written but transparent for
+    // a few frames, then every style it had is put back and rewritten by the next frame.
+    let sheetWarmTimer = 0
+    let sheetWarmIdle = 0
+    const warmSheet = () => {
+      if (dead || stage.getBoundingClientRect().top < window.innerHeight) return
+      const els = [sheet, ...lineTexts, ...lineEdges, prismInner, ...prismRays].filter((el): el is HTMLElement => !!el)
+      const saved = els.map((el) => el.style.cssText)
+      sheet.style.visibility = "visible"
+      sheet.style.opacity = "0.01"
+      sheet.style.transform = "translate3d(0,0,0)"
+      for (const el of lineTexts) el.style.clipPath = "inset(-.4em -.4em -.4em -.4em)"
+      for (const el of lineEdges) if (el) el.style.opacity = "1"
+      if (prismInner) prismInner.style.opacity = "1"
+      for (const el of prismRays) el.style.transform = "scaleX(1)"
+      let frames = 0
+      const restore = () => {
+        if (!dead && ++frames < 4) { requestAnimationFrame(restore); return }
+        els.forEach((el, i) => { el.style.cssText = saved[i]; written.delete(el) })
+      }
+      requestAnimationFrame(restore)
+    }
+    const scheduleSheetWarm = () => {
+      window.clearTimeout(sheetWarmTimer)
+      sheetWarmTimer = window.setTimeout(() => {
+        if (typeof window.requestIdleCallback === "function") sheetWarmIdle = window.requestIdleCallback(warmSheet, { timeout: 2000 })
+        else warmSheet()
+      }, 3500)
+    }
+    if (document.body.dataset.experienceReady === "true") scheduleSheetWarm()
+    else window.addEventListener("portfolio:loader-complete", scheduleSheetWarm, { once: true })
     const camPos = new THREE.Vector3()
     const camLook = new THREE.Vector3()
     const showPos = new THREE.Vector3()
@@ -1214,18 +1278,32 @@ export function PrismHeroScrollShowcase({
         } else put(sheet, "clip-path", "none")
         for (let i = 0; i < lines.length; i++) {
           const t = outCubic(seg(p, ...T.line(i)))
-          put(lines[i], "clip-path", `inset(0 ${((1 - t) * 100).toFixed(1)}% 0 0)`)
+          // The depth glow bleeds past the glyph box: open the clip a little above, below and
+          // behind the text once writing starts, and past the end once the line is complete.
+          put(lineTexts[i], "clip-path", t <= 0 ? "inset(0 100% 0 0)" : t >= 1 ? "inset(-.4em -.4em -.4em -.4em)" : `inset(-.4em ${((1 - t) * 100).toFixed(1)}% -.4em -.4em)`)
+          // A spectral light rides the reveal edge, as if the beam writes the line.
+          const track = lineTracks[i]
+          if (track) put(track, "transform", `translate3d(${(t * 100).toFixed(2)}%,0,0)`)
+          setOpacity(lineEdges[i], Math.sin(Math.PI * t))
+        }
+        // The light reaches the prism as the lines are written.
+        const light = lines.length ? smooth(seg(p, T.line(0)[0], T.line(lines.length - 1)[1])) : 1
+        setOpacity(prismHalo, 0.35 + 0.5 * light)
+        setOpacity(prismInner, light)
+        // Never a zero scale: a singular transform drops the layer, and re-adding it re-layerizes the page.
+        const reach = Math.max(0.002, light).toFixed(3)
+        for (let k = 0; k < prismRays.length; k++) {
+          put(prismRays[k], "transform", `rotate(${(-4 + k * 2.6).toFixed(1)}deg) scaleX(${reach})`)
         }
         setOpacity(noteRef.current, seg(p, ...T.note))
         setOpacity(copyRef.current, 1 - seg(p, ...T.copyOut))
       }
-      const nextTone = wipe > 0.93 && hole < 0.62 ? "invert" : "normal"
-      if (nextTone !== tone) { tone = nextTone; stage.dataset.tone = tone }
 
       // The fixed site header sits over the stage: paper text on ink, ink text on the sheet.
       const probeY = headerH * 0.5
       const onStage = top <= probeY && top + trackH > probeY
-      const nextHeader = onStage && tone !== "invert" ? "invert" : ""
+      // (The statement sheet is dark too, so the header stays light over the whole stage.)
+      const nextHeader = onStage ? "invert" : ""
       if (nextHeader !== headerTone) {
         headerTone = nextHeader
         if (headerTone) document.documentElement.dataset.headerTone = headerTone
@@ -1381,6 +1459,9 @@ export function PrismHeroScrollShowcase({
       window.removeEventListener("load", measure)
       window.removeEventListener("portfolio:hero-intro-phase", onIntroPhase)
       window.removeEventListener("portfolio:loader-complete", onEntranceDone)
+      window.removeEventListener("portfolio:loader-complete", scheduleSheetWarm)
+      window.clearTimeout(sheetWarmTimer)
+      if (sheetWarmIdle && typeof window.cancelIdleCallback === "function") window.cancelIdleCallback(sheetWarmIdle)
       window.removeEventListener("scroll", onScroll)
       io.disconnect()
       mo.disconnect()
@@ -1417,12 +1498,31 @@ export function PrismHeroScrollShowcase({
         <canvas ref={canvasRef} className="psx-canvas" aria-hidden="true" />
 
         <div ref={sheetRef} className="psx-sheet" aria-hidden={statement.length ? undefined : true}>
-          <svg className="psx-tri" viewBox="0 0 200 180" aria-hidden="true">
-            <path d="M100 8 L188 164 L12 164 Z M100 8 L100 122 M12 164 L100 122 L188 164" />
-          </svg>
+          <div className="psx-sheet__room" aria-hidden="true" />
+          {statementImage ? (
+            <div className="psx-prism" aria-hidden="true">
+              <span className="psx-prism__halo" />
+              <span className="psx-prism__floor" />
+              <span className="psx-prism__beam" />
+              <span className="psx-prism__inner" />
+              <span className="psx-prism__spectrum">
+                {SPECTRUM.map((color, k) => (
+                  <i key={color} style={{ "--ray": color, "--i": k } as React.CSSProperties} />
+                ))}
+              </span>
+              <span className="psx-prism__glass">
+                {/* eslint-disable-next-line @next/next/no-img-element -- a decorative still inside the WebGL chapter */}
+                <img src={statementImage} alt="" loading="lazy" decoding="async" draggable={false} />
+              </span>
+            </div>
+          ) : null}
           <div ref={copyRef} className="psx-copy">
+            <span className="psx-kicker psx-label">{labels.statement}</span>
             {statement.map((line, i) => (
-              <span key={`${i}-${line}`} className="psx-line">{line}</span>
+              <span key={`${i}-${line}`} className="psx-line">
+                <span className="psx-line__text" data-text={line}>{line}</span>
+                <span className="psx-line__track" aria-hidden="true"><span className="psx-line__edge" /></span>
+              </span>
             ))}
             {statementNote ? <p ref={noteRef} className="psx-note">{statementNote}</p> : null}
           </div>
