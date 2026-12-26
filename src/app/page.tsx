@@ -1,5 +1,5 @@
 import { Hero } from "@/components/hero/Hero";
-import { SelectedWork } from "@/components/work/SelectedWork";
+import { GithubActivity } from "@/components/activity/GithubActivity";
 import { WorkChapter } from "@/components/work/WorkChapter";
 import { ServicesSection } from "@/components/sections/ServicesSection";
 import { ProcessSection } from "@/components/sections/ProcessSection";
@@ -14,7 +14,7 @@ export default function Home() {
     <main id="main-content">
       <Hero />
       <WorkChapter items={projects} whatsappUrl={site.whatsappUrl} />
-      <SelectedWork items={projects} whatsappUrl={site.whatsappUrl} />
+      <GithubActivity />
       <ServicesSection />
       <ProcessSection />
       <AboutSection />

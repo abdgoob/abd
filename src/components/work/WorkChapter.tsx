@@ -75,7 +75,7 @@ function ChapterPlaceholder() {
   );
 }
 
-export function WorkChapter({ items, whatsappUrl, indexHref = "#all-work" }: WorkChapterProps) {
+export function WorkChapter({ items, whatsappUrl, indexHref = "#activity" }: WorkChapterProps) {
   const sectionRef = useRef<HTMLElement>(null);
   const capability = useSyncExternalStore(subscribeCapability, getCapability, getServerCapability);
   const [failed, setFailed] = useState(false);
@@ -95,9 +95,6 @@ export function WorkChapter({ items, whatsappUrl, indexHref = "#all-work" }: Wor
     window.dispatchEvent(new CustomEvent("portfolio:layout-change"));
   }, [mode]);
 
-  const openCaseStudy = useCallback((slug: string) => {
-    window.dispatchEvent(new CustomEvent("portfolio:open-project", { detail: { slug } }));
-  }, []);
   const handleFallback = useCallback(() => setFailed(true), []);
   const handleReady = useCallback(() => {
     window.dispatchEvent(new CustomEvent("portfolio:layout-change"));
@@ -130,8 +127,26 @@ export function WorkChapter({ items, whatsappUrl, indexHref = "#all-work" }: Wor
             ))}
           </p>
           <p className="work-chapter__note">{positioning.supporting}</p>
+          {/* Without the cinematic stage, every project is still here: a plain, readable list. */}
+          <ol className="work-chapter__list">
+            {items.map((project, index) => (
+              <li key={project.slug} data-work-item={project.slug}>
+                <span className="work-chapter__index">{String(index + 1).padStart(2, "0")}</span>
+                <div>
+                  <h3>{project.compactTitle}</h3>
+                  <p className="work-chapter__category">{project.category}</p>
+                  <p>{project.shortDescription}</p>
+                </div>
+                {project.liveUrl ? (
+                  <a href={project.liveUrl} target="_blank" rel="noopener noreferrer" data-project-live={project.slug}>
+                    View live site <span aria-hidden="true">↗</span>
+                  </a>
+                ) : null}
+              </li>
+            ))}
+          </ol>
           <a className="work-chapter__jump" href={indexHref} data-focus-target>
-            Browse all projects <span aria-hidden="true">↓</span>
+            GitHub activity <span aria-hidden="true">↓</span>
           </a>
         </div>
       ) : (
@@ -150,7 +165,6 @@ export function WorkChapter({ items, whatsappUrl, indexHref = "#all-work" }: Wor
               statementImage="/media/hero/glass-a.webp"
               skipHref={indexHref}
               contactHref={whatsappUrl}
-              onOpenCaseStudy={openCaseStudy}
               onFallback={handleFallback}
               onReady={handleReady}
               onWarmProgress={handleWarmProgress}
