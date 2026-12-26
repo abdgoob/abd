@@ -287,7 +287,7 @@ const CSS = `
 .psx-prism__beam{position:absolute;top:58%;right:83%;width:100vw;height:1px;background:linear-gradient(90deg,transparent 76%,rgba(236,230,244,.3) 90%,rgba(236,230,244,.8));box-shadow:0 0 8px rgba(200,175,235,.25);transform:rotate(-7deg);transform-origin:100% 50%}
 .psx-prism__inner{position:absolute;top:58%;left:17%;width:45%;height:2px;background:linear-gradient(90deg,rgba(240,234,246,.8),rgba(200,178,228,.55) 60%,rgba(200,178,228,.2));box-shadow:0 0 8px rgba(200,178,228,.35);transform:rotate(-6.7deg);transform-origin:0 50%;opacity:0;will-change:opacity}
 .psx-prism__spectrum{position:absolute;top:50%;left:62%;width:46vw;height:0}
-.psx-prism__spectrum i{position:absolute;top:0;left:0;width:100%;height:2px;margin-top:-1px;background:linear-gradient(90deg,var(--ray),color-mix(in srgb,var(--ray) 35%,transparent) 70%,transparent);box-shadow:0 0 6px color-mix(in srgb,var(--ray) 35%,transparent);opacity:.8;transform-origin:0 50%;transform:rotate(calc(-4deg + var(--i) * 2.6deg)) scaleX(.002);will-change:transform}
+.psx-prism__spectrum i{position:absolute;top:0;left:0;width:100%;height:2px;margin-top:-1px;background:linear-gradient(90deg,var(--ray),color-mix(in srgb,var(--ray) 35%,transparent) 70%,transparent);box-shadow:0 0 6px color-mix(in srgb,var(--ray) 35%,transparent);opacity:.8;transform-origin:0 50%;transform:rotate(calc(-4deg + var(--i) * 2.6deg)) scaleX(0);will-change:transform}
 .psx-prism__glass{position:absolute;inset:4.04% 3.74%;will-change:transform}
 .psx-prism__glass img{position:absolute;inset:-18%;width:136%;height:136%;object-fit:contain;filter:drop-shadow(0 1.2rem 2.4rem rgba(60,20,110,.4)) brightness(.88) saturate(.9);user-select:none}
 .psx-copy{position:absolute;will-change:opacity;left:clamp(20px,9vw,180px);top:50%;transform:translateY(-50%);display:flex;flex-direction:column;align-items:flex-start;gap:.04em;max-width:min(calc(100% - 40px),56vw);font-size:clamp(2.4rem,5.2vw,6.2rem)}
@@ -1041,39 +1041,6 @@ export function PrismHeroScrollShowcase({
     const prismInner = sheet.querySelector<HTMLElement>(".psx-prism__inner")
     const prismRays = Array.from(sheet.querySelectorAll<HTMLElement>(".psx-prism__spectrum i"))
 
-    // The first paint of the statement costs one long GPU frame (raster programs and display-size
-    // glyphs are built on first use). Pay it once, at an idle moment after the entrance while the
-    // chapter is still below the fold: the sheet is shown fully written but transparent for
-    // a few frames, then every style it had is put back and rewritten by the next frame.
-    let sheetWarmTimer = 0
-    let sheetWarmIdle = 0
-    const warmSheet = () => {
-      if (dead || stage.getBoundingClientRect().top < window.innerHeight) return
-      const els = [sheet, ...lineTexts, ...lineEdges, prismInner, ...prismRays].filter((el): el is HTMLElement => !!el)
-      const saved = els.map((el) => el.style.cssText)
-      sheet.style.visibility = "visible"
-      sheet.style.opacity = "0.01"
-      sheet.style.transform = "translate3d(0,0,0)"
-      for (const el of lineTexts) el.style.clipPath = "inset(-.4em -.4em -.4em -.4em)"
-      for (const el of lineEdges) if (el) el.style.opacity = "1"
-      if (prismInner) prismInner.style.opacity = "1"
-      for (const el of prismRays) el.style.transform = "scaleX(1)"
-      let frames = 0
-      const restore = () => {
-        if (!dead && ++frames < 4) { requestAnimationFrame(restore); return }
-        els.forEach((el, i) => { el.style.cssText = saved[i]; written.delete(el) })
-      }
-      requestAnimationFrame(restore)
-    }
-    const scheduleSheetWarm = () => {
-      window.clearTimeout(sheetWarmTimer)
-      sheetWarmTimer = window.setTimeout(() => {
-        if (typeof window.requestIdleCallback === "function") sheetWarmIdle = window.requestIdleCallback(warmSheet, { timeout: 2000 })
-        else warmSheet()
-      }, 3500)
-    }
-    if (document.body.dataset.experienceReady === "true") scheduleSheetWarm()
-    else window.addEventListener("portfolio:loader-complete", scheduleSheetWarm, { once: true })
     const camPos = new THREE.Vector3()
     const camLook = new THREE.Vector3()
     const showPos = new THREE.Vector3()
@@ -1290,8 +1257,7 @@ export function PrismHeroScrollShowcase({
         const light = lines.length ? smooth(seg(p, T.line(0)[0], T.line(lines.length - 1)[1])) : 1
         setOpacity(prismHalo, 0.35 + 0.5 * light)
         setOpacity(prismInner, light)
-        // Never a zero scale: a singular transform drops the layer, and re-adding it re-layerizes the page.
-        const reach = Math.max(0.002, light).toFixed(3)
+        const reach = light.toFixed(3)
         for (let k = 0; k < prismRays.length; k++) {
           put(prismRays[k], "transform", `rotate(${(-4 + k * 2.6).toFixed(1)}deg) scaleX(${reach})`)
         }
@@ -1459,9 +1425,6 @@ export function PrismHeroScrollShowcase({
       window.removeEventListener("load", measure)
       window.removeEventListener("portfolio:hero-intro-phase", onIntroPhase)
       window.removeEventListener("portfolio:loader-complete", onEntranceDone)
-      window.removeEventListener("portfolio:loader-complete", scheduleSheetWarm)
-      window.clearTimeout(sheetWarmTimer)
-      if (sheetWarmIdle && typeof window.cancelIdleCallback === "function") window.cancelIdleCallback(sheetWarmIdle)
       window.removeEventListener("scroll", onScroll)
       io.disconnect()
       mo.disconnect()
