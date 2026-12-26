@@ -7,6 +7,7 @@ export const site: SiteConfig = {
   // TODO: Add real values only when supplied by the owner.
   email: null,
   linkedinUrl: null,
+  githubUser: "abdgoob",
 };
 
 export const positioning = {

@@ -4,6 +4,8 @@ export type SiteConfig = {
   whatsappUrl: string | null;
   email: string | null;
   linkedinUrl: string | null;
+  /** GitHub account whose public contribution calendar the activity section draws. */
+  githubUser: string;
 };
 
 export type ProjectSlug =
