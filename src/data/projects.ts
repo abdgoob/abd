@@ -24,10 +24,10 @@ const cravMedia = [
   },
   {
     src: "/media/crav/crav-ordering.webp",
-    alt: "CRAV ordering and cart interface",
+    alt: "CRAV take-away section, “Quality that travels with you”, on a mustard wave",
     width: 1600,
     height: 1000,
-    label: "Ordering flow",
+    label: "Take away",
   },
   {
     src: "/media/crav/crav-ingredients.webp",
