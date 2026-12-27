@@ -1,12 +1,13 @@
 "use client";
 
 import dynamic from "next/dynamic";
-import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
+import Image from "next/image";
+import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from "react";
 import type { CSSProperties } from "react";
-import type { Project } from "@/data/types";
 import { about, positioning } from "@/data/site";
-import { toPrismFeatures, toPrismProjects } from "@/data/showcase";
-import { getPrismTrackLength } from "@/components/ui/prism-timeline";
+import { getPrismTrackLength, type PrismBeats } from "@/components/ui/prism-timeline";
+import { FlagshipStage } from "./flagships/FlagshipStage";
+import { Archive } from "./flagships/Archive";
 
 // three.js stays out of the initial bundle: the engine chunk loads after hydration, while the
 // page loader is still up, and warms up behind it (see PageLoader's "work" task).
@@ -16,7 +17,6 @@ const PrismHeroScrollShowcase = dynamic(
 );
 
 type WorkChapterProps = {
-  items: readonly Project[];
   whatsappUrl: string | null;
   indexHref?: string;
 };
@@ -58,6 +58,12 @@ const getServerCapability = (): Capability => "pending";
 
 const STATEMENT = about.title.split(/(?<=\.)\s+/);
 
+/** The engine plays the opener, the Approach sheet and the portal; the projects follow in the DOM. */
+const ENGINE_BEATS: Partial<PrismBeats> = { statement: 240 };
+const NO_PRISM_ITEMS: never[] = [];
+/** James CD Robbins' wall colour: the portal settles on it, and the first flagship scene starts on it. */
+const PORTAL_EXIT = "#0f0c09";
+
 /**
  * Tells the page loader how far the chapter's warm-up has got. The state is also left on
  * <body> so a listener that subscribes late still sees it.
@@ -75,14 +81,12 @@ function ChapterPlaceholder() {
   );
 }
 
-export function WorkChapter({ items, whatsappUrl, indexHref = "#activity" }: WorkChapterProps) {
+export function WorkChapter({ whatsappUrl, indexHref = "#activity" }: WorkChapterProps) {
   const sectionRef = useRef<HTMLElement>(null);
   const capability = useSyncExternalStore(subscribeCapability, getCapability, getServerCapability);
   const [failed, setFailed] = useState(false);
 
-  const prismProjects = useMemo(() => toPrismProjects(items), [items]);
-  const prismFeatures = useMemo(() => toPrismFeatures(items), [items]);
-  const trackLength = getPrismTrackLength();
+  const trackLength = getPrismTrackLength(0, 0, ENGINE_BEATS);
   const mode: Capability = failed ? "static" : capability;
 
   useEffect(() => {
@@ -116,41 +120,38 @@ export function WorkChapter({ items, whatsappUrl, indexHref = "#activity" }: Wor
     >
       <h2 id="work-chapter-title" className="sr-only">Selected work</h2>
       {mode === "static" ? (
-        <div className="work-chapter__static">
-          <div className="section-heading">
-            <p>Selected work</p>
-            <p>{String(items.length).padStart(2, "0")} digital experiences</p>
+        // Without the engine (no WebGL, Save-Data or reduced motion) the opener and the Approach
+        // sheet are still compositions: the rendered glass A over the word, then the statement.
+        <div className="work-static" data-header-dark="">
+          <div className="work-static__opener" data-static-opener>
+            <p className="work-static__word" aria-hidden="true">
+              Work
+            </p>
+            <span className="work-static__beam" aria-hidden="true" />
+            <Image
+              className="work-static__glass"
+              src="/media/hero/glass-a.webp"
+              alt=""
+              width={579}
+              height={532}
+              sizes="(max-width: 767px) 70vw, 34vw"
+            />
+            <a className="work-static__skip" href={indexHref} data-focus-target>
+              Skip to GitHub activity <span aria-hidden="true">↓</span>
+            </a>
           </div>
-          <p className="work-chapter__statement">
-            {STATEMENT.map((line) => (
-              <span key={line}>{line}</span>
-            ))}
-          </p>
-          <p className="work-chapter__note">{positioning.supporting}</p>
-          {/* Without the cinematic stage, every project is still here: a plain, readable list. */}
-          <ol className="work-chapter__list">
-            {items.map((project, index) => (
-              <li key={project.slug} data-work-item={project.slug}>
-                <span className="work-chapter__index">{String(index + 1).padStart(2, "0")}</span>
-                <div>
-                  <h3>{project.compactTitle}</h3>
-                  <p className="work-chapter__category">{project.category}</p>
-                  <p>{project.shortDescription}</p>
-                </div>
-                {project.liveUrl ? (
-                  <a href={project.liveUrl} target="_blank" rel="noopener noreferrer" data-project-live={project.slug}>
-                    View live site <span aria-hidden="true">↗</span>
-                  </a>
-                ) : null}
-              </li>
-            ))}
-          </ol>
-          <a className="work-chapter__jump" href={indexHref} data-focus-target>
-            GitHub activity <span aria-hidden="true">↓</span>
-          </a>
+          <div className="work-static__sheet" data-static-sheet>
+            <p className="work-static__kicker">Approach</p>
+            <p className="work-static__statement">
+              {STATEMENT.map((line) => (
+                <span key={line}>{line}</span>
+              ))}
+            </p>
+            <p className="work-static__note">{positioning.supporting}</p>
+          </div>
         </div>
       ) : (
-        <div className="work-chapter__track">
+        <div className="work-chapter__track" data-header-dark="">
           {/* Soft ink edge that rises over the hero; scrubbed by ScrollMotion. */}
           <div className="work-chapter__seam" aria-hidden="true" data-work-seam />
           <div className="work-chapter__veil" aria-hidden="true" data-work-veil />
@@ -158,8 +159,10 @@ export function WorkChapter({ items, whatsappUrl, indexHref = "#activity" }: Wor
             <PrismHeroScrollShowcase
               heroWord="WORK"
               portalWord="FEATURED"
-              projects={prismProjects}
-              featured={prismFeatures}
+              projects={NO_PRISM_ITEMS}
+              featured={NO_PRISM_ITEMS}
+              beats={ENGINE_BEATS}
+              exitColor={PORTAL_EXIT}
               statement={STATEMENT}
               statementNote={positioning.supporting}
               statementImage="/media/hero/glass-a.webp"
@@ -175,6 +178,8 @@ export function WorkChapter({ items, whatsappUrl, indexHref = "#activity" }: Wor
           )}
         </div>
       )}
+      <FlagshipStage whatsappUrl={whatsappUrl} />
+      <Archive />
     </section>
   );
 }

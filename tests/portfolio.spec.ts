@@ -25,12 +25,36 @@ const liveProjectSlugs: ReadonlySet<(typeof projectSlugs)[number]> = new Set(
   Object.keys(liveProjectUrls) as (keyof typeof liveProjectUrls)[],
 );
 
+const flagshipSlugs = ["james-robbins", "crav", "prodwb", "mccann-window"] as const;
+const archiveSlugs = ["vortex", "zens-den", "liberty-landscapes", "irish-house"] as const;
+/** Header tone over each flagship scene: paper text on the dark ones. */
+const flagshipTone = { "james-robbins": "invert", crav: null, prodwb: "invert", "mccann-window": null } as const;
+
 const whatsappUrl = "https://wa.me/923342239574";
 const calendlyUrl = "https://calendly.com/availabdullah/30min";
 
 async function waitForExperience(page: Page) {
   await expect(page.locator(".page-loader")).toBeHidden({ timeout: 15_000 });
   await expect(page.locator("body")).toHaveAttribute("data-experience-ready", "true");
+}
+
+/** Scrolls straight to a flagship scene's anchor; `at` is how far into the scene (0..1). */
+async function scrollToScene(page: Page, slug: string, at = 0.02) {
+  await page.evaluate(
+    ([id, at]) => {
+      const anchor = document.getElementById(id);
+      if (!anchor) throw new Error(`missing #${id}`);
+      const rect = anchor.getBoundingClientRect();
+      const top = Math.round(rect.top + window.scrollY + rect.height * at);
+      window.dispatchEvent(new CustomEvent("portfolio:scroll-to", { detail: { top, immediate: true } }));
+    },
+    [`work-${slug}`, at] as const,
+  );
+}
+
+async function expectHeaderTone(page: Page, tone: "invert" | null) {
+  if (tone) await expect(page.locator("html")).toHaveAttribute("data-header-tone", tone);
+  else await expect(page.locator("html")).not.toHaveAttribute("data-header-tone", "invert");
 }
 
 async function expectSectionInViewport(page: Page, selector: string) {
@@ -63,10 +87,13 @@ test("homepage is one ordered eight-project experience with honest contact UI", 
   );
   expect(sectionOrder).toEqual(["home", "selected-work", "activity", "services", "process", "about", "contact"]);
 
-  // Without WebGL the chapter still lists every project, in order, on the homepage.
-  const rows = page.locator("#selected-work [data-work-item]");
-  await expect(rows).toHaveCount(projectSlugs.length);
-  expect(await rows.evaluateAll((items) => items.map((item) => item.getAttribute("data-work-item")))).toEqual(projectSlugs);
+  // Every project is on the homepage: four flagship scenes, in order, then the archive.
+  const scenes = page.locator("#selected-work [data-flagship]");
+  expect(await scenes.evaluateAll((items) => items.map((item) => item.getAttribute("data-flagship")))).toEqual(flagshipSlugs);
+  const archive = page.locator("#selected-work [data-archive-item]");
+  expect(await archive.evaluateAll((items) => items.map((item) => item.getAttribute("data-archive-item")))).toEqual(archiveSlugs);
+  expect([...flagshipSlugs, ...archiveSlugs].sort()).toEqual([...projectSlugs].sort());
+  await expect(page.locator("[data-work-item], .work-chapter__list")).toHaveCount(0);
   await expect(page.locator('a[href^="/work/"]')).toHaveCount(0);
   // The old "All projects" index is gone.
   await expect(page.locator("#all-work, [data-project-index], [data-project-row]")).toHaveCount(0);
@@ -182,18 +209,123 @@ test("legacy project URLs return not found", async ({ page }) => {
   }
 });
 
-test("work chapter falls back to a static intro without WebGL", async ({ page }) => {
+test("no-WebGL keeps the full flagship experience", async ({ page }) => {
   await page.goto("/?webgl-off");
   await waitForExperience(page);
 
   const chapter = page.locator("#selected-work");
   await expect(chapter).toHaveAttribute("data-mode", "static");
-  await expect(chapter.locator(".psx")).toHaveCount(0);
-  await expect(chapter.locator("[data-work-item]")).toHaveCount(projectSlugs.length);
-  await expect(chapter.locator('a[href="#activity"]')).toBeVisible();
-  await chapter.locator('a[href="#activity"]').click();
+  await expect(chapter.locator(".psx, canvas")).toHaveCount(0);
+  // The opener is a composition (the WORK word over the rendered glass A), not a list.
+  const opener = chapter.locator("[data-static-opener]");
+  await expect(opener).toContainText(/work/i);
+  await expect(opener.locator("img")).toBeVisible();
+  await expect(chapter.locator("[data-static-sheet]")).toContainText("Small-team speed.");
+  await expect(chapter.locator("[data-work-item], .work-chapter__list")).toHaveCount(0);
+
+  // The flagships are the same pinned, scroll-driven stage as with WebGL.
+  const flagships = chapter.locator("[data-flagships]");
+  await expect(flagships).toHaveAttribute("data-motion", "full");
+  await expect(flagships.locator(".flagships__stage")).toHaveCSS("position", "sticky");
+  await scrollToScene(page, "james-robbins");
+  await expect(page.locator('[data-flagship="james-robbins"]')).toHaveAttribute("data-active", "true");
+  await scrollToScene(page, "prodwb", 0.5);
+  await expect(page.locator('[data-flagship="prodwb"]')).toHaveAttribute("data-active", "true");
+  await expect(page.locator('[data-flagship="james-robbins"]')).toBeHidden();
+  await expectHeaderTone(page, "invert");
+
+  // The opener's skip link still reaches GitHub activity.
+  await page.evaluate(() => window.scrollTo(0, 0));
+  await opener.locator('a[href="#activity"]').click();
   await expect(page).toHaveURL(/#activity$/);
   await expectSectionInViewport(page, "#activity");
+});
+
+test("chapter index jumps to each flagship scene", async ({ page }, testInfo) => {
+  test.skip(testInfo.project.name === "desktop-webkit", "covered by the chromium projects");
+  await page.goto("/?webgl-off#work-james-robbins");
+  await waitForExperience(page);
+
+  const index = page.locator("[data-chapter-index]");
+  await expect(page.locator('[data-flagship="james-robbins"]')).toHaveAttribute("data-active", "true");
+  await expect(index).toBeVisible();
+  for (const slug of [...flagshipSlugs.slice(1), flagshipSlugs[0]]) {
+    await index.locator(`[data-index-item="${slug}"]`).click();
+    await expect(page.locator(`[data-flagship="${slug}"]`)).toHaveAttribute("data-active", "true", { timeout: 4_000 });
+    await expect(index.locator(`[data-index-item="${slug}"]`)).toHaveAttribute("aria-current", "step");
+    await expectHeaderTone(page, flagshipTone[slug]);
+  }
+  await index.locator('[data-index-item="archive"]').click();
+  await expectSectionInViewport(page, "#work-archive");
+  await expectHeaderTone(page, null);
+});
+
+test("project dialog opens from button and hash, traps and restores focus", async ({ page }, testInfo) => {
+  await page.goto("/?webgl-off#work-crav");
+  await waitForExperience(page);
+  const scene = page.locator('[data-flagship="crav"]');
+  await expect(scene).toHaveAttribute("data-active", "true");
+
+  const opener = scene.locator("[data-flagship-explore]");
+  await opener.click();
+  const dialog = page.locator("dialog[data-project-dialog]");
+  await expect(dialog).toBeVisible();
+  await expect(dialog).toHaveAttribute("data-slug", "crav");
+  await expect(page).toHaveURL(/#work\/crav$/);
+  await expectExternal(dialog.locator("[data-dialog-live]"), liveProjectUrls.crav);
+  await expect(dialog.locator("[data-preview] img")).toBeVisible();
+  await expect(dialog.locator("[data-dialog-tech] li")).toHaveText(["Next.js"]);
+
+  for (let i = 0; i < 4; i++) {
+    await page.keyboard.press("Tab");
+    expect(await page.evaluate(() => Boolean(document.activeElement?.closest("dialog[open]")))).toBe(true);
+  }
+  const y = await page.evaluate(() => window.scrollY);
+  await page.keyboard.press("Escape");
+  await expect(dialog).toBeHidden();
+  await expect(opener).toBeFocused();
+  expect(Math.abs((await page.evaluate(() => window.scrollY)) - y)).toBeLessThanOrEqual(2);
+  await expect(page).not.toHaveURL(/#work\//);
+
+  // A shared link opens the breakdown on load, over its own scene.
+  await page.goto("/?webgl-off&shared#work/mccann-window");
+  await waitForExperience(page);
+  await expect(dialog).toBeVisible();
+  await expect(dialog).toHaveAttribute("data-slug", "mccann-window");
+  await expect(page.locator('[data-flagship="mccann-window"]')).toHaveAttribute("data-active", "true");
+
+  // The McCann preview taps through the real planner and stops before anything is sent.
+  const steps = dialog.locator("[data-preview-step]");
+  await expect(steps).toHaveAttribute("data-preview-step", "0");
+  for (const next of ["1", "2", "3"]) {
+    await dialog.locator("[data-preview-next]").click();
+    await expect(steps).toHaveAttribute("data-preview-step", next);
+  }
+  await expect(dialog.locator("[data-preview-next]")).toHaveCount(0);
+  await expectExternal(dialog.locator("[data-preview-live]"), liveProjectUrls["mccann-window"]);
+
+  await dialog.getByRole("button", { name: /close/i }).click();
+  await expect(dialog).toBeHidden();
+  await expect(page.locator("iframe")).toHaveCount(0);
+  if (testInfo.project.name !== "desktop-chromium") return;
+
+  // A hash change opens it too.
+  await page.goto("/?webgl-off&shared#work/prodwb");
+  await expect(dialog).toHaveAttribute("data-slug", "prodwb");
+  await expect(dialog).toBeVisible();
+});
+
+test("archive lists exactly the four other projects", async ({ page }) => {
+  await page.goto("/?webgl-off");
+  await waitForExperience(page);
+  const rows = page.locator("#work-archive [data-archive-item]");
+  expect(await rows.evaluateAll((items) => items.map((item) => item.getAttribute("data-archive-item")))).toEqual(archiveSlugs);
+  const zens = page.locator('#work-archive [data-archive-item="zens-den"]');
+  await expect(zens.locator("a")).toHaveCount(0);
+  await expect(zens).toContainText(/concept artwork/i);
+  for (const slug of ["vortex", "liberty-landscapes", "irish-house"] as const) {
+    await expectExternal(page.locator(`[data-archive-item="${slug}"] [data-project-live="${slug}"]`), liveProjectUrls[slug]);
+  }
 });
 
 test("GitHub activity is a scroll-driven skyline of the real contribution year", async ({ page }, testInfo) => {
@@ -242,7 +374,7 @@ test("GitHub activity is a scroll-driven skyline of the real contribution year",
   await expect(section.locator("canvas")).toHaveAttribute("aria-label", new RegExp(`^${total} contributions? on GitHub`));
 });
 
-test("WebGL work chapter pins a carousel of every project when supported", async ({
+test("WebGL work chapter opens with the prism and Approach sheet, then hands the portal to the flagship stage", async ({
   page,
 }, testInfo) => {
   test.skip(testInfo.project.name !== "desktop-chromium");
@@ -253,27 +385,24 @@ test("WebGL work chapter pins a carousel of every project when supported", async
   const mode = await chapter.getAttribute("data-mode");
   test.skip(mode !== "engine", "WebGL is unavailable in this browser");
 
-  // Scroll into the carousel beat, where the project controls are shown.
-  await chapter.evaluate((element) => {
-    const span = (element as HTMLElement).offsetHeight - window.innerHeight;
+  // Fractions below are of the engine's own scroll track, not of the whole chapter.
+  const track = chapter.locator(".work-chapter__track");
+  await track.evaluate((element) => {
     window.dispatchEvent(
       new CustomEvent("portfolio:scroll-to", {
-        detail: {
-          top: element.getBoundingClientRect().top + window.scrollY + span * 0.125,
-          immediate: true,
-        },
+        detail: { top: element.getBoundingClientRect().top + window.scrollY + window.innerHeight, immediate: true },
       }),
     );
   });
   await expect(chapter.locator(".psx")).toHaveAttribute("data-ready", "true", { timeout: 20_000 });
-  const heightInViewports = await chapter.evaluate(
-    (element) => (element as HTMLElement).offsetHeight / window.innerHeight,
-  );
-  expect(heightInViewports).toBeGreaterThan(4);
 
-  await expect(chapter.locator(".psx-count span").first()).toHaveText(/^01 \/ 08$/);
-  await page.getByRole("button", { name: "Next project" }).click();
-  await expect(chapter.locator(".psx-count span").first()).toHaveText(/^02 \/ 08$/);
+  // The eight-project carousel and the curved-screen showcase are gone from the engine.
+  await expect(chapter.locator(".psx-meta, .psx-nav, .psx-svc")).toHaveCount(0);
+  await expect(page.getByRole("button", { name: "Next project" })).toHaveCount(0);
+  // Its track is shorter than the old 1500vh, paced for the opener, the sheet and the portal.
+  const trackViewports = await track.evaluate((element) => (element as HTMLElement).offsetHeight / window.innerHeight);
+  expect(trackViewports).toBeGreaterThan(4);
+  expect(trackViewports).toBeLessThan(8);
   await expect(page.locator("html")).toHaveAttribute("data-header-tone", "invert");
 
   // The statement sheet is a dark prism room: no wireframe triangle, the glass A refracting the
@@ -282,8 +411,8 @@ test("WebGL work chapter pins a carousel of every project when supported", async
   await expect(sheet.locator(".psx-tri")).toHaveCount(0);
   await expect(sheet.locator(".psx-prism__glass img")).toHaveAttribute("loading", "lazy");
   await expect(sheet.locator(".psx-prism__spectrum i")).toHaveCount(6);
-  for (const fraction of [0.5, 0.55, 0.6, 0.65, 0.7]) {
-    await chapter.evaluate((element, at) => {
+  for (const fraction of [0.3, 0.35, 0.4, 0.45, 0.5, 0.55, 0.6, 0.65, 0.7, 0.75, 0.8]) {
+    await track.evaluate((element, at) => {
       const span = (element as HTMLElement).offsetHeight - window.innerHeight;
       window.dispatchEvent(
         new CustomEvent("portfolio:scroll-to", {
@@ -302,6 +431,23 @@ test("WebGL work chapter pins a carousel of every project when supported", async
   expect(await sheet.locator(".psx-sheet__room").evaluate((element) => getComputedStyle(element).backgroundImage)).toContain("gradient");
   await expect(sheet.locator(".psx-line__text")).toHaveText(["Small-team speed.", "Studio-level care."]);
   await expect(chapter.locator(".psx-stage")).toHaveAttribute("data-tone", "normal");
+  await expect(page.locator("html")).toHaveAttribute("data-header-tone", "invert");
+
+  // The portal settles on James's black and hands over to the pinned flagship stage.
+  await track.evaluate((element) => {
+    const span = (element as HTMLElement).offsetHeight - window.innerHeight;
+    window.dispatchEvent(
+      new CustomEvent("portfolio:scroll-to", {
+        detail: { top: element.getBoundingClientRect().top + window.scrollY + span, immediate: true },
+      }),
+    );
+  });
+  await page.waitForTimeout(400);
+  const stage = chapter.locator("[data-flagships] .flagships__stage");
+  await expect(stage).toHaveCSS("position", "sticky");
+  await expect(chapter.locator('[data-flagship="james-robbins"]')).toHaveAttribute("data-active", "true");
+  await scrollToScene(page, "james-robbins", 0.3);
+  await expect(stage).toBeInViewport({ ratio: 0.95 });
   await expect(page.locator("html")).toHaveAttribute("data-header-tone", "invert");
 });
 
@@ -323,9 +469,10 @@ test("reduced motion keeps the hero static and inline work usable", async ({
   await expect(page.locator("[data-hero-glass-poster] img")).toBeVisible();
   await expect(page.locator("[data-hero-marquee], [data-marquee-group]")).toHaveCount(0);
 
-  // Every project stays listed, and the activity section is laid out in place, fully written.
+  // Every project stays on the page, and the activity section is laid out in place, fully written.
   await expect(page.locator("#selected-work")).toHaveAttribute("data-mode", "static");
-  await expect(page.locator("#selected-work [data-work-item]")).toHaveCount(projectSlugs.length);
+  await expect(page.locator("#selected-work [data-flagship]")).toHaveCount(flagshipSlugs.length);
+  await expect(page.locator("#selected-work [data-archive-item]")).toHaveCount(archiveSlugs.length);
   const activity = page.locator("#activity");
   await expect(activity.locator(".activity__stage")).not.toHaveCSS("position", "sticky");
   if ((await activity.getAttribute("data-activity-state")) === "ready") {
@@ -585,8 +732,78 @@ test("mobile keeps direct navigation, removes the cursor, and lists the work", a
   await expect(page.locator('[data-scroll-nav="services"]')).toBeVisible();
   await expect(page.locator('[data-scroll-nav="info"]')).toBeVisible();
   await expect(page.getByRole("link", { name: /WhatsApp/i }).first()).toBeVisible();
-  await expect(page.locator("#selected-work [data-work-item]")).toHaveCount(projectSlugs.length);
+  await expect(page.locator("#selected-work [data-flagship]")).toHaveCount(flagshipSlugs.length);
   await expect(page.locator("#activity .activity__profile")).toBeVisible();
+});
+
+test("reduced motion lays the flagships out as stills", async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  await page.goto("/");
+  await waitForExperience(page);
+
+  const flagships = page.locator("[data-flagships]");
+  await expect(flagships).toHaveAttribute("data-motion", "reduce");
+  await expect(flagships.locator(".flagships__stage")).not.toHaveCSS("position", "sticky");
+  // Every scene is its own still composition, one after another in the flow.
+  const boxes = [];
+  for (const slug of flagshipSlugs) {
+    const scene = page.locator(`[data-flagship="${slug}"]`);
+    await scene.scrollIntoViewIfNeeded();
+    await expect(scene).toBeVisible();
+    await expect(scene.locator("img:visible").first()).toBeVisible();
+    const box = await scene.evaluate((el) => {
+      const r = el.getBoundingClientRect();
+      return { top: r.top + window.scrollY, bottom: r.bottom + window.scrollY };
+    });
+    boxes.push(box);
+  }
+  for (let i = 1; i < boxes.length; i++) expect(boxes[i].top).toBeGreaterThanOrEqual(boxes[i - 1].bottom - 1);
+  // The index stays at the foot of the view over the flowing scenes, on its own opaque backing.
+  const indexBackground = await page
+    .locator("[data-chapter-index]")
+    .evaluate((el) => getComputedStyle(el).backgroundColor);
+  // rgb(...) is opaque; rgba(r, g, b, a) and color(srgb r g b / a) carry their alpha last.
+  const alpha = indexBackground.startsWith("rgb(") ? 1 : Number(/[,/]\s*([\d.]+)\)$/.exec(indexBackground)?.[1]);
+  expect(alpha, indexBackground).toBeGreaterThanOrEqual(0.9);
+  // PRODWB is fully clear, and the archive rules are drawn.
+  await expect(page.locator('[data-flagship="prodwb"] [data-session-dither]').first()).toBeHidden();
+  for (const rule of await page.locator("[data-archive-rule]").all()) {
+    await expect(rule).toHaveCSS("transform", "none");
+  }
+});
+
+test("mobile flagship scenes fit without overflow", async ({ page }, testInfo) => {
+  test.skip(testInfo.project.name !== "mobile-chromium");
+  for (const [width, height] of [
+    [390, 844],
+    [320, 640],
+  ] as const) {
+    await page.setViewportSize({ width, height });
+    await page.goto("/?webgl-off");
+    await waitForExperience(page);
+    for (const slug of flagshipSlugs) {
+      await scrollToScene(page, slug, 0.5);
+      const scene = page.locator(`[data-flagship="${slug}"]`);
+      await expect(scene).toHaveAttribute("data-active", "true");
+      expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(width);
+      for (const copy of await scene.locator("[data-flagship-copy]").all()) {
+        const box = await copy.boundingBox();
+        expect(box, `${slug} copy at ${width}`).not.toBeNull();
+        expect(box!.x).toBeGreaterThanOrEqual(-1);
+        expect(box!.y).toBeGreaterThanOrEqual(-1);
+        expect(box!.x + box!.width).toBeLessThanOrEqual(width + 1);
+        expect(box!.y + box!.height).toBeLessThanOrEqual(height + 1);
+      }
+      // The fixed media of a scene never runs into its copy (James' column scrolls under a fade by design).
+      const media = scene.locator(".fs-phone, .fs-session__monitor, .fs-window__frame");
+      if (await media.count()) {
+        const m = (await media.first().boundingBox())!;
+        const c = (await scene.locator("[data-flagship-copy]").first().boundingBox())!;
+        const apart = c.y >= m.y + m.height - 1 || c.y + c.height <= m.y + 1;
+        expect(apart, `${slug} media ${Math.round(m.y)}-${Math.round(m.y + m.height)} vs copy ${Math.round(c.y)} at ${width}`).toBe(true);
+      }
+    }
+  }
 });
 
 test("supported viewport matrix has no horizontal overflow", async ({ page }, testInfo) => {

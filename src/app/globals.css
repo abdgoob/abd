@@ -1679,102 +1679,6 @@ html[data-hero-dim="true"] .site-nav a.site-nav__cta--calendly {
   opacity: 0.1;
 }
 
-.work-chapter[data-mode="static"] {
-  background: var(--paper);
-  color: var(--ink);
-}
-
-.work-chapter__static {
-  padding: clamp(7rem, 11vw, 12rem) var(--page-pad) clamp(2rem, 4vw, 4rem);
-}
-
-.work-chapter__statement {
-  display: flex;
-  flex-direction: column;
-  margin: clamp(4rem, 8vw, 8rem) 0 0;
-  font-size: clamp(3.2rem, 8vw, 9rem);
-  font-weight: 700;
-  letter-spacing: -0.072em;
-  line-height: 0.89;
-}
-
-.work-chapter__note {
-  max-width: 34rem;
-  margin: 2rem 0 0;
-  font-size: clamp(1rem, 1.35vw, 1.42rem);
-  letter-spacing: -0.035em;
-}
-
-.work-chapter__jump {
-  display: inline-flex;
-  gap: 0.4rem;
-  margin-top: 2.4rem;
-  font-size: 0.7rem;
-  font-weight: 700;
-  text-decoration: underline;
-  text-decoration-thickness: 1px;
-  text-underline-offset: 0.32rem;
-  text-transform: uppercase;
-}
-
-/* Reduced motion / no WebGL: every project as a plain, readable list. */
-.work-chapter__list {
-  margin: clamp(2.4rem, 5vw, 4.5rem) 0 0;
-  padding: 0;
-  list-style: none;
-  border-top: 1px solid var(--line);
-}
-
-.work-chapter__list li {
-  display: grid;
-  grid-template-columns: 3rem minmax(0, 1fr) auto;
-  gap: 1rem;
-  align-items: baseline;
-  padding: 1.4rem 0;
-  border-bottom: 1px solid var(--line);
-}
-
-.work-chapter__list h3 {
-  margin: 0;
-  font-size: clamp(1.8rem, 4vw, 3.6rem);
-  font-weight: 800;
-  line-height: 0.95;
-  letter-spacing: -0.06em;
-}
-
-.work-chapter__list p {
-  max-width: 44rem;
-  margin: 0.5rem 0 0;
-}
-
-.work-chapter__index,
-.work-chapter__category,
-.work-chapter__list a {
-  font-size: 0.7rem;
-  font-weight: 700;
-  letter-spacing: 0.06em;
-  text-transform: uppercase;
-}
-
-.work-chapter__list a {
-  color: inherit;
-  white-space: nowrap;
-}
-
-@media (max-width: 767px) {
-  .work-chapter__list li {
-    grid-template-columns: 2.2rem minmax(0, 1fr);
-  }
-
-  .work-chapter__list a {
-    grid-column: 2;
-  }
-}
-
-/* ---------------------------------------------------------------------------
-   Compact project index (below the work chapter)
-   --------------------------------------------------------------------------- */
-
 /* ---------------------------------------------------------------------------
    Hero -> work chapter blend (scrubbed in ScrollMotion)
    --------------------------------------------------------------------------- */
@@ -1815,11 +1719,6 @@ html[data-hero-dim="true"] .site-nav a.site-nav__cta--calendly {
   opacity: 0;
   will-change: opacity;
   pointer-events: none;
-}
-
-/* The static (reduced-motion / no-WebGL) chapter is paper, so there is nothing to blend into. */
-main:has(> .work-chapter[data-mode="static"]) .hero__fade {
-  display: none;
 }
 
 @media (prefers-reduced-motion: reduce) {

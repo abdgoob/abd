@@ -6,14 +6,13 @@ import { ProcessSection } from "@/components/sections/ProcessSection";
 import { AboutSection } from "@/components/sections/AboutSection";
 import { ContactSection } from "@/components/sections/ContactSection";
 import { SiteFooter } from "@/components/layout/SiteFooter";
-import { projects } from "@/data/projects";
 import { site } from "@/data/site";
 
 export default function Home() {
   return (
     <main id="main-content">
       <Hero />
-      <WorkChapter items={projects} whatsappUrl={site.whatsappUrl} />
+      <WorkChapter whatsappUrl={site.whatsappUrl} />
       <GithubActivity />
       <ServicesSection />
       <ProcessSection />

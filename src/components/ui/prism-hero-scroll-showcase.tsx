@@ -97,6 +97,11 @@ export type PrismHeroScrollShowcaseProps = {
   /** Contact link shown on each project. Omitted when null. */
   contactHref?: string | null
   onOpenCaseStudy?: (id: string) => void
+  /**
+   * Colour the frame settles on as the portal ends, so whatever follows the chapter can start
+   * on the same colour and the seam disappears. Omitted: the backdrop keeps its own colour.
+   */
+  exitColor?: string
   /** Called when WebGL is unavailable or the context is lost for good. */
   onFallback?: () => void
   /** Called after the first frame renders. */
@@ -451,6 +456,7 @@ export function PrismHeroScrollShowcase({
   skipHref = "#activity",
   contactHref = null,
   onOpenCaseStudy,
+  exitColor,
   onFallback,
   onReady,
   onWarmProgress,
@@ -481,9 +487,9 @@ export function PrismHeroScrollShowcase({
     [projects.length, featured.length, statement.length, beatsKey],
   )
 
-  const live = React.useRef({ accent, distortion, grain, spinSpeed, heroWord, portalWord, timeline, onFallback, onReady, onWarmProgress, onWarm })
+  const live = React.useRef({ accent, distortion, grain, spinSpeed, heroWord, portalWord, timeline, exitColor, onFallback, onReady, onWarmProgress, onWarm })
   React.useLayoutEffect(() => {
-    live.current = { accent, distortion, grain, spinSpeed, heroWord, portalWord, timeline, onFallback, onReady, onWarmProgress, onWarm }
+    live.current = { accent, distortion, grain, spinSpeed, heroWord, portalWord, timeline, exitColor, onFallback, onReady, onWarmProgress, onWarm }
   })
 
   const project = projects[Math.min(active, projects.length - 1)]
@@ -593,6 +599,8 @@ export function PrismHeroScrollShowcase({
     const BG = new THREE.Color()
     const INK = new THREE.Color()
     const ACCENT = new THREE.Color()
+    const EXIT = new THREE.Color()
+    let exitCss: string | undefined
     const projectColors = projects.map(() => new THREE.Color())
     const svcColors = featured.map(() => new THREE.Color())
     let accentCss = ""
@@ -602,6 +610,8 @@ export function PrismHeroScrollShowcase({
       readColor("var(--psx-fg)", INK)
       accentCss = live.current.accent
       readColor(accentCss, ACCENT)
+      exitCss = live.current.exitColor
+      if (exitCss) readColor(exitCss, EXIT)
       projects.forEach((p, i) => readColor(p.color ?? accentCss, projectColors[i]))
       featured.forEach((s, i) => readColor(s.color ?? accentCss, svcColors[i]))
       renderer.setClearColor(BG, 1)
@@ -1144,7 +1154,7 @@ export function PrismHeroScrollShowcase({
       time += dt
       const L = live.current
       const T = L.timeline
-      if (L.accent !== accentCss) readTheme()
+      if (L.accent !== accentCss || L.exitColor !== exitCss) readTheme()
       if (L.heroWord !== drawnHero || L.portalWord !== drawnPortal) redrawWords()
       const fx = clamp01(L.distortion) * (reduce ? 0.12 : 1)
 
@@ -1292,7 +1302,8 @@ export function PrismHeroScrollShowcase({
       const burst = Math.sin(Math.PI * clamp01(z))
       postMat.uniforms.uCA.value = (0.006 + Math.abs(vel) * 0.05 + Math.pow(burst, 1.3) * 0.34) * fx
       postMat.uniforms.uFish.value = burst * 1.1 * fx
-      postMat.uniforms.uGrain.value = reduce ? 0 : clamp01(L.grain) * 0.08
+      const exitT = exitCss ? smooth(seg(p, ...T.exit)) : 0
+      postMat.uniforms.uGrain.value = reduce ? 0 : clamp01(L.grain) * 0.08 * (1 - exitT)
       postMat.uniforms.uTime.value = time
 
       // Showcase
@@ -1358,7 +1369,14 @@ export function PrismHeroScrollShowcase({
         lit = 0.7
         grid = 1.6
       }
-      const cl = reduce || first ? 1 : ease(5)
+      // The portal ends on the exit colour: no grid, no glow, one flat field.
+      if (exitT > 0) {
+        targetBg.lerp(EXIT, exitT)
+        targetGlow.lerp(EXIT, exitT)
+        lit *= 1 - exitT
+        grid *= 1 - exitT
+      }
+      const cl = reduce || first || exitT >= 1 ? 1 : ease(5)
       ;(bu.uBg.value as THREE.Color).lerp(targetBg, cl)
       ;(bu.uGlow.value as THREE.Color).lerp(targetGlow, cl)
       ;(bu.uAccent.value as THREE.Color).lerp(targetAccent, cl)
@@ -1520,6 +1538,7 @@ export function PrismHeroScrollShowcase({
           </svg>
         </div>
 
+        {total > 0 ? (
         <div role="group" aria-roledescription="carousel" aria-label={labels.carousel} onKeyDown={onCarouselKey}>
           <div className="psx-sr" aria-live="polite" aria-atomic="true">
             {project ? `Project ${active + 1} of ${total}: ${project.title}` : ""}
@@ -1569,6 +1588,7 @@ export function PrismHeroScrollShowcase({
             <a href={skipHref} data-focus-target>{labels.allWork} <span aria-hidden="true">↓</span></a>
           </div>
         </div>
+        ) : null}
 
         {feature ? (
           <div ref={svcRef} className="psx-svc" key={screen}>
