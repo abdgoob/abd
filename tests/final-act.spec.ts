@@ -41,8 +41,8 @@ test("services: every concept demo answers to its controls", async ({ page }) =>
   await open(page);
   await scrollInto(page, "services", 78 + 52 * 0.5);
   const shop = page.locator(".demo-shop");
-  await shop.getByRole("button", { name: "Bronze" }).click();
-  await expect(shop.locator(".demo-shop__finish")).toHaveText("Bronze finish");
+  await shop.getByRole("button", { name: "Rose" }).click();
+  await expect(shop.locator(".demo-shop__finish")).toHaveText("Rose finish");
   await shop.getByRole("button", { name: "Add to bag" }).click();
   await expect(shop).toContainText("Bag 1");
 
