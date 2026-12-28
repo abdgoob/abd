@@ -162,7 +162,7 @@
   --btn-bg: #e6d6c2;
   --btn-fg: #0f0c09;
   /* What the name, the copy and the wall labels leave for the tallest frame. */
-  --hang: calc(100svh - var(--fs-top) - var(--fs-bottom) - 18.5rem);
+  --hang: calc(100svh - var(--fs-top) - var(--fs-bottom) - 15rem);
   display: grid;
   grid-template-rows: auto minmax(0, 1fr) auto;
   gap: clamp(0.8rem, 2vh, 1.4rem);
@@ -280,15 +280,15 @@
 }
 
 .fs-frame--lg {
-  width: min(42vw, calc(var(--hang) * 1.6));
+  width: min(45vw, calc(var(--hang) * 1.6));
 }
 
 .fs-frame--md {
-  width: min(25vw, calc(var(--hang) * 1.1));
+  width: min(26.5vw, calc(var(--hang) * 1.1));
 }
 
 .fs-frame--sm {
-  width: min(9.5vw, calc(var(--hang) * 0.34));
+  width: min(11vw, calc(var(--hang) * 0.42));
 }
 
 .fs-frame__work {
@@ -389,6 +389,17 @@
     left: 50%;
     width: 130vw;
     height: 130vw;
+  }
+}
+
+/* A phone held sideways: no room for wall labels, so the frames take it. */
+@media (min-width: 768px) and (max-height: 480px) {
+  .fs-exhibition {
+    --hang: calc(100svh - var(--fs-top) - var(--fs-bottom) - 7.8rem);
+  }
+
+  .fs-frame__label {
+    display: none;
   }
 }
 

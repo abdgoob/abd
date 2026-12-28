@@ -21,7 +21,7 @@ const { james } = sceneShots;
 const HANG: readonly { shot: Shot; size: "md" | "lg" | "sm"; where: string }[] = [
   { shot: james.landing, size: "md", where: "Landing page" },
   { shot: james.moment, size: "lg", where: "Film & television gallery" },
-  { shot: james.mobileLanding, size: "sm", where: "Landing page on a phone" },
+  { shot: james.mobileLanding, size: "sm", where: "On a phone" },
 ];
 
 /**
@@ -120,7 +120,6 @@ export function Exhibition({ flagship, project, onExplore, anchorId, ref }: Prop
         <h3 id="fs-title-james" className="fs-exhibition__title">
           James CD Robbins
         </h3>
-        <p className="fs-exhibition__sub">{project.role} · The Exhibition</p>
       </header>
       <div className="fs-exhibition__room" data-room>
         <div className="fs-exhibition__hang" data-hang>
@@ -138,17 +137,13 @@ export function Exhibition({ flagship, project, onExplore, anchorId, ref }: Prop
                   alt={shot.alt}
                   width={shot.width}
                   height={shot.height}
-                  sizes={size === "sm" ? "(max-width: 767px) 46vw, 12vw" : "(max-width: 767px) 88vw, 40vw"}
+                  sizes={size === "sm" ? "(max-width: 767px) 46vw, 14vw" : "(max-width: 767px) 88vw, 46vw"}
                   priority={size === "lg"}
                 />
                 <span className="fs-frame__shade" aria-hidden="true" />
               </button>
               <figcaption className="fs-frame__label">
                 <span className="fs-frame__name">{where}</span>
-                <span>
-                  {shot.device === "mobile" ? "Captured on a phone, 390 px" : "Captured on desktop, 1440 px"}
-                </span>
-                <span>jamescdrobbins.com</span>
               </figcaption>
             </figure>
           ))}
