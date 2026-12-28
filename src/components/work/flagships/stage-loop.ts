@@ -16,11 +16,11 @@ export type Segment = { id: string; len: number; kind: "scene" | "transition" };
 
 export const SEGMENTS: readonly Segment[] = [
   { id: "james-robbins", len: 120, kind: "scene" },
-  { id: "to-crav", len: 35, kind: "transition" },
+  { id: "to-crav", len: 50, kind: "transition" },
   { id: "crav", len: 160, kind: "scene" },
-  { id: "to-prodwb", len: 25, kind: "transition" },
+  { id: "to-prodwb", len: 50, kind: "transition" },
   { id: "prodwb", len: 110, kind: "scene" },
-  { id: "to-mccann-window", len: 35, kind: "transition" },
+  { id: "to-mccann-window", len: 60, kind: "transition" },
   { id: "mccann-window", len: 140, kind: "scene" },
   { id: "exit", len: 15, kind: "transition" },
 ];
@@ -53,6 +53,8 @@ export const clamp01 = (v: number) => (v < 0 ? 0 : v > 1 ? 1 : v);
 export const seg = (v: number, a: number, b: number) => clamp01((v - a) / (b - a));
 export const easeOut = (t: number) => 1 - Math.pow(1 - t, 3);
 export const easeInOut = (t: number) => (t < 0.5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2);
+/** The handovers' curve: never faster than 1.5x the scroll, so a wipe reads as a slide and not a cut. */
+export const glide = (t: number) => t * t * (3 - 2 * t);
 export const lerp = (a: number, b: number, t: number) => a + (b - a) * t;
 
 /** Cached style writes: a property is only touched when its value changes. */

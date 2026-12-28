@@ -47,6 +47,8 @@
 .fs-scene {
   position: absolute;
   inset: 0;
+  /* A sealed layer: no title or frame inside a scene can paint over the scene above it. */
+  isolation: isolate;
   overflow: hidden;
   visibility: hidden;
 }
@@ -1128,45 +1130,13 @@
   opacity: var(--narrow);
 }
 
-.fs-panes {
-  position: absolute;
-  inset: 0;
-  z-index: 12;
+/* While two scenes share the stage the header has no single ground, so its veil steps aside. */
+.site-header::before {
+  transition: opacity 250ms ease;
+}
+
+html[data-handover] .site-header::before {
   opacity: 0;
-  visibility: hidden;
-  pointer-events: none;
-}
-
-.fs-pane {
-  position: absolute;
-  width: 50%;
-  height: 50%;
-  background: #08070c;
-  will-change: transform;
-}
-
-.fs-pane--0 {
-  top: 0;
-  left: 0;
-  box-shadow: inset -1px -1px 0 rgba(207, 53, 67, 0.55);
-}
-
-.fs-pane--1 {
-  top: 0;
-  right: 0;
-  box-shadow: inset 1px -1px 0 rgba(207, 53, 67, 0.55);
-}
-
-.fs-pane--2 {
-  bottom: 0;
-  left: 0;
-  box-shadow: inset -1px 1px 0 rgba(207, 53, 67, 0.55);
-}
-
-.fs-pane--3 {
-  right: 0;
-  bottom: 0;
-  box-shadow: inset 1px 1px 0 rgba(207, 53, 67, 0.55);
 }
 
 /* Chapter index ---------------------------------------------------------------- */
@@ -1192,6 +1162,16 @@
 
 .flagships__stage[data-tone="light"] .fs-index {
   --index-fg: #1d1a14;
+}
+
+.fs-index__item[data-over="dark"],
+html[data-handover] .site-header a[data-over="dark"] {
+  color: #f4f1ea;
+}
+
+.fs-index__item[data-over="light"],
+html[data-handover] .site-header a[data-over="light"]:not(.site-nav__cta--calendly) {
+  color: #1d1a14;
 }
 
 .fs-index__count {
@@ -1348,7 +1328,6 @@
 
 .flagships[data-motion="reduce"] .fs-index__track,
 .flagships[data-motion="reduce"] .fs-line,
-.flagships[data-motion="reduce"] .fs-panes,
 .flagships[data-motion="reduce"] .fs-exhibition__light,
 .flagships[data-motion="reduce"] .fs-clip__dither,
 .flagships[data-motion="reduce"] .fs-session__playhead,

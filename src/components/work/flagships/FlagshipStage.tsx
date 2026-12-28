@@ -17,7 +17,7 @@ import {
   TRACK_LEN,
   clamp01,
   createWriter,
-  easeInOut,
+  glide,
   seg,
   segmentAt,
   segmentSpan,
@@ -30,7 +30,7 @@ type Motion = "full" | "reduce";
 const SLUGS = flagships.map((f) => f.slug);
 const sceneIndex = (id: string) => SLUGS.indexOf(id as FlagshipSlug);
 /** Accent the refraction line narrows to as it hands over to each scene. */
-const LINE_TO = { crav: "#ee2217", prodwb: "#cf3543", mccann: "#d66a2c" } as const;
+const LINE_TO = { crav: "#ee2217", prodwb: "#cf3543", "mccann-window": "#d66a2c" } as const;
 
 const REDUCE = "(prefers-reduced-motion: reduce)";
 const NARROW = "(max-width: 767px)";
@@ -152,8 +152,7 @@ export function FlagshipStage({ whatsappUrl }: { whatsappUrl: string | null }) {
     const handles = [jamesRef, cravRef, prodwbRef, mccannRef];
     const scenes = Array.from(stage.querySelectorAll<HTMLElement>("[data-flagship]"));
     const line = stage.querySelector<HTMLElement>("[data-refraction]");
-    const paneWrap = stage.querySelector<HTMLElement>("[data-panes]");
-    const panes = Array.from(stage.querySelectorAll<HTMLElement>("[data-pane]"));
+    const mirror = stage.querySelector<HTMLElement>("[data-refraction-mirror]");
     const indexItems = Array.from(stage.querySelectorAll<HTMLElement>("[data-index-item]"));
     const count = stage.querySelector<HTMLElement>("[data-index-count]");
     const bar = stage.querySelector<HTMLElement>("[data-index-progress]");
@@ -171,6 +170,7 @@ export function FlagshipStage({ whatsappUrl }: { whatsappUrl: string | null }) {
     let probeY = 36;
     let darkRegions: [number, number][] = [];
     let sceneBounds: [number, number][] = [];
+    let overlays: { el: HTMLElement; x: number }[] = [];
     const bounds = (el: Element): [number, number] => {
       const r = el.getBoundingClientRect();
       return [r.top + window.scrollY, r.bottom + window.scrollY];
@@ -179,6 +179,10 @@ export function FlagshipStage({ whatsappUrl }: { whatsappUrl: string | null }) {
       [top, bottom] = bounds(root);
       span = Math.max(1, root.offsetHeight - stage.offsetHeight);
       width = stage.clientWidth;
+      overlays = [...(header?.querySelectorAll<HTMLElement>("a") ?? []), ...indexItems].map((el) => {
+        const r = el.getBoundingClientRect();
+        return { el, x: (r.left + r.width / 2) / width };
+      });
       probeY = (header?.offsetHeight ?? 72) * 0.5;
       ctx.narrow = narrowQuery.matches;
       darkRegions = Array.from(document.querySelectorAll("[data-header-dark]"), bounds);
@@ -214,13 +218,14 @@ export function FlagshipStage({ whatsappUrl }: { whatsappUrl: string | null }) {
     // The header over the chapter: the engine's track and the static intro are dark throughout,
     // and over the stage the scene in view decides. Outside them the tone is released.
     let ownTone = false;
+    let headerTone: "dark" | "light" = flagships[0].tone;
     const syncTone = () => {
       const html = document.documentElement;
       const y = window.scrollY + probeY;
       const under = ([a, b]: [number, number]) => a <= y && b > y;
       let dark: boolean | null = null;
       if (under([top, bottom])) {
-        dark = reduce ? sceneAtProbe(y) === "dark" : flagships[current].tone === "dark";
+        dark = reduce ? sceneAtProbe(y) === "dark" : headerTone === "dark";
       } else if (darkRegions.some(under)) {
         dark = true;
       }
@@ -271,44 +276,53 @@ export function FlagshipStage({ whatsappUrl }: { whatsappUrl: string | null }) {
         handles[k].current?.render(s.id === "exit" ? 1 : local, ctx);
       }
 
-      // James -> CRAV: daylight follows the refraction line across the black wall.
+      // Every handover is one continuous wipe between two opaque scenes, on the same gentle
+      // curve, with the refraction line riding the edge. `edge` is how far it has got (0..1).
       const a = tOf("to-crav");
-      const sweep = easeInOut(a);
-      put(scenes[1], "clip-path", a > 0 && a < 1 ? `inset(0 ${((1 - sweep) * 100).toFixed(2)}% 0 0)` : "");
-      // CRAV -> PRODWB: a hard cut on the beat; only the red playhead moves through it.
       const b = tOf("to-prodwb");
-      put(scenes[2], "opacity", b > 0 && b < 1 ? seg(b, 0.48, 0.52).toFixed(3) : "");
-      // PRODWB -> McCann: the dark session opens like window panes along the mullions.
       const c = tOf("to-mccann-window");
-      const panesOn = c > 0 && c < 1;
-      put(paneWrap, "visibility", panesOn ? "visible" : "hidden");
-      put(paneWrap, "opacity", panesOn ? seg(c, 0, 0.16).toFixed(3) : "0");
-      const open = easeInOut(seg(c, 0.3, 1));
-      panes.forEach((pane, i) => {
-        const dx = i % 2 === 0 ? -1 : 1;
-        const dy = i < 2 ? -1 : 1;
-        put(pane, "transform", panesOn ? `translate3d(${(dx * open * 101).toFixed(2)}%,${(dy * open * 101).toFixed(2)}%,0)` : "");
-      });
+      const on = (t: number) => t > 0 && t < 1;
+      const edge = glide(on(a) ? a : on(b) ? b : on(c) ? c : 0);
+      const pct = (v: number) => `${(v * 100).toFixed(2)}%`;
+      const clips = ["", "", "", ""];
+      if (on(a) || on(b)) {
+        // James -> CRAV, CRAV -> PRODWB: the line crosses the stage; the outgoing scene is cut
+        // away exactly where the incoming one appears.
+        clips[prev] = `inset(0 0 0 ${pct(edge)})`;
+        clips[next] = `inset(0 ${pct(1 - edge)} 0 0)`;
+      } else if (on(c)) {
+        // PRODWB -> McCann: the line parts in the middle and McCann opens like a pair of sashes.
+        clips[next] = `inset(0 ${pct((1 - edge) / 2)} 0 ${pct((1 - edge) / 2)})`;
+      }
+      scenes.forEach((el, i) => put(el, "clip-path", clips[i]));
 
-      // The refraction line, owned by whichever handover is under way.
-      if (a > 0 && a < 1) {
-        put(line, "--to", LINE_TO.crav);
-        put(line, "--narrow", seg(a, 0.25, 0.85).toFixed(3));
-        put(line, "opacity", Math.min(seg(a, 0, 0.06), 1 - seg(a, 0.94, 1)).toFixed(3));
-        put(line, "transform", `translate3d(${(sweep * width).toFixed(1)}px,0,0)`);
-      } else if (b > 0 && b < 1) {
-        put(line, "--to", LINE_TO.prodwb);
-        put(line, "--narrow", "1");
-        put(line, "opacity", Math.min(seg(b, 0, 0.08), 1 - seg(b, 0.92, 1)).toFixed(3));
-        put(line, "transform", `translate3d(${(b * width).toFixed(1)}px,0,0)`);
-      } else if (panesOn) {
-        put(line, "--to", LINE_TO.mccann);
-        put(line, "--narrow", seg(c, 0.1, 0.4).toFixed(3));
-        put(line, "opacity", (1 - seg(c, 0.7, 0.95)).toFixed(3));
-        put(line, "transform", `translate3d(${(width / 2).toFixed(1)}px,0,0) scaleY(${easeInOut(seg(c, 0.04, 0.34)).toFixed(4)})`);
+      if (on(a) || on(b) || on(c)) {
+        const t = on(a) ? a : on(b) ? b : c;
+        const show = Math.min(seg(t, 0, 0.06), 1 - seg(t, 0.94, 1)).toFixed(3);
+        const at = (v: number) => `translate3d(${(v * width).toFixed(1)}px,0,0)`;
+        put(line, "--to", LINE_TO[SLUGS[next] as keyof typeof LINE_TO]);
+        put(line, "--narrow", on(b) ? "1" : seg(t, 0.25, 0.85).toFixed(3));
+        put(line, "opacity", show);
+        put(line, "transform", at(on(c) ? (1 + edge) / 2 : edge));
+        put(mirror, "--narrow", seg(c, 0.25, 0.85).toFixed(3));
+        put(mirror, "opacity", on(c) ? show : "0");
+        put(mirror, "transform", at((1 - edge) / 2));
       } else {
         put(line, "opacity", "0");
+        put(mirror, "opacity", "0");
       }
+
+      // Labels lying over the stage (the header's links, the chapter index) each take the tone of
+      // the scene actually behind them while the line passes under.
+      const wiping = prev >= 0 && next >= 0;
+      const behind = (x: number) => {
+        if (!wiping) return flagships[k].tone;
+        const covered = on(c) ? Math.abs(x - 0.5) < edge / 2 : x < edge;
+        return flagships[covered ? next : prev].tone;
+      };
+      overlays.forEach(({ el, x }) => attr(el, "data-over", wiping ? behind(x) : null));
+      headerTone = behind(0.82);
+      attr(document.documentElement, "data-handover", wiping ? "" : null);
 
       put(bar, "transform", `scaleX(${p.toFixed(4)})`);
     };
@@ -317,12 +331,11 @@ export function FlagshipStage({ whatsappUrl }: { whatsappUrl: string | null }) {
       scenes.forEach((el, i) => {
         put(el, "visibility", "");
         put(el, "clip-path", "");
-        put(el, "opacity", "");
         el.inert = false;
         handles[i].current?.render(1, ctx);
       });
-      put(paneWrap, "visibility", "hidden");
       put(line, "opacity", "0");
+      put(mirror, "opacity", "0");
     };
     const trackReduced = () => {
       // Which scene the reader is in, for the index.
@@ -367,6 +380,12 @@ export function FlagshipStage({ whatsappUrl }: { whatsappUrl: string | null }) {
           // Reduced motion never runs the pinned render: it would hide every scene but one.
           if (reduce) trackReduced();
           else wake();
+        } else if (!reduce) {
+          // The loop sleeps out of view: land first, so no handover is left half done.
+          if (raf) cancelAnimationFrame(raf);
+          raf = 0;
+          pSmooth = progress();
+          renderFull(pSmooth);
         }
         syncTone();
       },
@@ -408,6 +427,8 @@ export function FlagshipStage({ whatsappUrl }: { whatsappUrl: string | null }) {
 
     return () => {
       if (raf) cancelAnimationFrame(raf);
+      attr(document.documentElement, "data-handover", null);
+      overlays.forEach(({ el }) => attr(el, "data-over", null));
       io.disconnect();
       ro.disconnect();
       window.removeEventListener("scroll", onScroll);
@@ -450,12 +471,11 @@ export function FlagshipStage({ whatsappUrl }: { whatsappUrl: string | null }) {
           <OrderRail {...props("crav")} ref={cravRef} onSeek={(local) => seek("crav", local)} />
           <Session {...props("prodwb")} ref={prodwbRef} />
           <ThroughWindow {...props("mccann-window")} ref={mccannRef} />
-          <div className="fs-panes" data-panes aria-hidden="true">
-            {[0, 1, 2, 3].map((i) => (
-              <span key={i} className={`fs-pane fs-pane--${i}`} data-pane />
-            ))}
-          </div>
           <span className="fs-line" data-refraction aria-hidden="true">
+            <span className="fs-line__spectrum" />
+            <span className="fs-line__accent" />
+          </span>
+          <span className="fs-line" data-refraction-mirror style={{ "--to": LINE_TO["mccann-window"] } as CSSProperties} aria-hidden="true">
             <span className="fs-line__spectrum" />
             <span className="fs-line__accent" />
           </span>

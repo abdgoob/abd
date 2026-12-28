@@ -260,6 +260,59 @@ test("chapter index jumps to each flagship scene", async ({ page }, testInfo) =>
   await expectHeaderTone(page, null);
 });
 
+test("every handover is a continuous wipe with no scene showing through another", async ({ page }) => {
+  await page.goto("/?webgl-off");
+  await waitForExperience(page);
+  // Scenes are sealed layers: nothing inside one can paint over the next.
+  for (const slug of flagshipSlugs) await expect(page.locator(`[data-flagship="${slug}"]`)).toHaveCSS("isolation", "isolate");
+
+  const pairs = [
+    ["james-robbins", "crav"],
+    ["crav", "prodwb"],
+    ["prodwb", "mccann-window"],
+  ] as const;
+  for (const [from, to] of pairs) {
+    const shares: number[] = [];
+    for (const at of [0.02, 0.15, 0.3, 0.45, 0.6, 0.75, 0.9, 0.98]) {
+      await page.evaluate(
+        ([from, to, at]) => {
+          const a = document.getElementById(`work-${from}`)!.getBoundingClientRect();
+          const b = document.getElementById(`work-${to}`)!.getBoundingClientRect();
+          const top = Math.round(a.bottom + window.scrollY + (b.top - a.bottom) * at);
+          window.dispatchEvent(new CustomEvent("portfolio:scroll-to", { detail: { top, immediate: true } }));
+        },
+        [from, to, at] as const,
+      );
+      // How much of the stage the incoming scene covers, once the smoothing has settled.
+      const read = () =>
+        page.evaluate((slug) => {
+          const el = document.querySelector<HTMLElement>(`[data-flagship="${slug}"]`)!;
+          const inset = /inset\(([^)]+)\)/.exec(el.style.getPropertyValue("clip-path"));
+          if (!inset) return NaN;
+          // Serialised as short as possible: "0px 25%" is top/bottom and right/left.
+          const [, right, , left = right] = inset[1].split(" ").map(parseFloat);
+          return 100 - right - left;
+        }, to);
+      // Position follows the scroll on one smooth curve, so it is known at every point.
+      const expected = 100 * at * at * (3 - 2 * at);
+      await expect.poll(async () => Math.abs((await read()) - expected), { message: `${from} -> ${to} at ${at}` }).toBeLessThan(1.5);
+      shares.push(await read());
+      // Both scenes are fully opaque throughout: no cross-fade ghosts.
+      for (const slug of [from, to]) {
+        await expect(page.locator(`[data-flagship="${slug}"]`)).toHaveCSS("opacity", "1");
+        await expect(page.locator(`[data-flagship="${slug}"]`)).toHaveCSS("visibility", "visible");
+      }
+    }
+    const label = `${from} -> ${to}: ${shares.map((v) => v.toFixed(1)).join(", ")}`;
+    expect(shares[0], label).toBeLessThan(3);
+    expect(shares.at(-1), label).toBeGreaterThan(97);
+    for (let i = 1; i < shares.length; i++) {
+      expect(shares[i], label).toBeGreaterThan(shares[i - 1]);
+      expect(shares[i] - shares[i - 1], label).toBeLessThan(26);
+    }
+  }
+});
+
 test("project dialog opens from button and hash, traps and restores focus", async ({ page }, testInfo) => {
   await page.goto("/?webgl-off#work-crav");
   await waitForExperience(page);
