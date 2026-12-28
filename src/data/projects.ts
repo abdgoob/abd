@@ -129,8 +129,8 @@ const jamesRobbinsCover = {
 } as const;
 
 const jamesRobbinsWork = {
-  src: "/media/james-robbins/james-robbins-work.webp",
-  alt: "James CD Robbins film and television gallery showing a frozen ship-hold set with production notes",
+  src: "/media/james-robbins/james-robbins-moment.webp",
+  alt: "James CD Robbins film and television gallery showing the framed oil painting “A moment in time” with its note",
   width: 1600,
   height: 1000,
   label: "Film & television gallery",

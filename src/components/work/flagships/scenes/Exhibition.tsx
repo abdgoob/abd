@@ -20,7 +20,7 @@ const { james } = sceneShots;
 /** Hung left to right (top to bottom when narrow): the landing page, a set gallery, the phone. */
 const HANG: readonly { shot: Shot; size: "md" | "lg" | "sm"; where: string }[] = [
   { shot: james.landing, size: "md", where: "Landing page" },
-  { shot: james.sets, size: "lg", where: "Film & television gallery" },
+  { shot: james.moment, size: "lg", where: "Film & television gallery" },
   { shot: james.mobileLanding, size: "sm", where: "Landing page on a phone" },
 ];
 

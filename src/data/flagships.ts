@@ -17,7 +17,7 @@ export type StepShot = Shot & { step: string; hotspot: { x: number; y: number; w
 
 export type FlagshipPreview =
   | { kind: "scroll"; device: "desktop" | "mobile"; tall: ProjectMedia }
-  | { kind: "steps"; steps: readonly StepShot[] };
+  | { kind: "steps"; steps: readonly StepShot[]; tall: ProjectMedia };
 
 export type Flagship = {
   slug: FlagshipSlug;
@@ -47,9 +47,9 @@ const james = {
     height: 614,
     device: "desktop",
   } satisfies Shot,
-  sets: D(
-    "/media/james-robbins/james-robbins-work.webp",
-    "Film and television gallery showing the frozen ship-hold set from Stargate Atlantis with its production notes",
+  moment: D(
+    "/media/james-robbins/james-robbins-moment.webp",
+    "Film and television gallery showing the framed oil painting “A moment in time”, with the note on how it was made",
     "Film & television",
   ),
   fineArt: D(
@@ -135,7 +135,7 @@ export const flagships: readonly Flagship[] = [
     scene: "exhibition",
     tone: "dark",
     technologies: ["Next.js", "React", "TypeScript", "Tailwind CSS", "GSAP", "Lenis"],
-    shots: [james.landing, james.grid, james.sets, james.fineArt, james.about, james.mobileLanding, james.mobileFineArt],
+    shots: [james.landing, james.grid, james.moment, james.fineArt, james.about, james.mobileLanding, james.mobileFineArt],
     preview: {
       kind: "scroll",
       device: "desktop",
@@ -192,6 +192,13 @@ export const flagships: readonly Flagship[] = [
     shots: [mccann.desktop, mccann.home, mccann.step1, mccann.step2, mccann.step3],
     preview: {
       kind: "steps",
+      tall: {
+        src: "/media/mccann-window/mccann-window-preview.webp",
+        alt: "McCann home on a phone, scrolled from the “Start my free window plan” button to how the planner works",
+        label: "Home, scrolled",
+        width: 520,
+        height: 3375,
+      },
       steps: [
         { ...mccann.home, step: "Start", hotspot: { x: 0.051, y: 0.56, w: 0.897, h: 0.064 } },
         { ...mccann.step1, step: "Your home", hotspot: PRIMARY },

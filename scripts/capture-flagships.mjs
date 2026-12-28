@@ -1,6 +1,6 @@
 // Captures the real screenshots used by the four flagship scenes in the work chapter.
 //
-//   node scripts/capture-flagships.mjs [--tall] [slug ...]   (--tall: only the scroll previews)
+//   node scripts/capture-flagships.mjs [--tall] [slug | slug/name ...]   (--tall: only the scroll previews)
 //
 // Read-only by construction: every request that is not a GET is aborted, so nothing can be
 // submitted, ordered, paid for or changed on the live sites. McCann's planner is walked with
@@ -21,6 +21,15 @@ const scrollToSelector = (selector, offset = 0) => async (page) => {
     },
     [selector, offset],
   );
+};
+/** Brings one frame of James' film and television gallery into view. */
+const jamesFrame = (label) => async (page) => {
+  await scrollToSelector("#film-television", 84)(page);
+  await page.waitForTimeout(1500);
+  await page.getByRole("button", { name: label }).click();
+  await page.evaluate(() => document.activeElement?.blur());
+  await page.mouse.move(2, 2);
+  await page.waitForTimeout(2500);
 };
 const scrollToY = (y) => async (page) => page.evaluate((top) => window.scrollTo(0, top), y);
 
@@ -80,6 +89,7 @@ const SITES = {
 /** Still screenshots: one viewport each. */
 const SHOTS = [
   { slug: "james-robbins", name: "landing", device: "desktop", wait: 7000 },
+  { slug: "james-robbins", name: "moment", device: "desktop", wait: 7000, prepare: jamesFrame("Show A moment in time") },
   { slug: "james-robbins", name: "fine-art", device: "desktop", wait: 7000, prepare: scrollToSelector("#fine-art") },
   { slug: "james-robbins", name: "about", device: "desktop", wait: 7000, prepare: scrollToSelector("#about") },
   { slug: "james-robbins", name: "mobile-landing", device: "mobile", wait: 7000 },
@@ -110,11 +120,12 @@ const TALL = [
   { slug: "james-robbins", name: "preview", device: "desktop", wait: 7000, screens: 5 },
   { slug: "crav", name: "preview", device: "mobile", wait: 6000, screens: 6 },
   { slug: "prodwb", name: "preview", device: "desktop", wait: 15000, screens: 5 },
+  { slug: "mccann-window", name: "preview", device: "mobile", wait: 5000, screens: 3 },
 ];
 
 const requested = new Set(process.argv.slice(2));
 const onlyTall = requested.delete("--tall");
-const want = (item) => !requested.size || requested.has(item.slug);
+const want = (item) => !requested.size || requested.has(item.slug) || requested.has(`${item.slug}/${item.name}`);
 const root = process.cwd();
 const outDir = (slug) => path.join(root, "public", "media", slug);
 

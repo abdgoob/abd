@@ -161,6 +161,8 @@
   --scene-accent: #c4473d;
   --btn-bg: #e6d6c2;
   --btn-fg: #0f0c09;
+  /* What the name, the copy and the wall labels leave for the tallest frame. */
+  --hang: calc(100svh - var(--fs-top) - var(--fs-bottom) - 18.5rem);
   display: grid;
   grid-template-rows: auto minmax(0, 1fr) auto;
   gap: clamp(0.8rem, 2vh, 1.4rem);
@@ -221,9 +223,35 @@
   display: flex;
   align-items: center;
   justify-content: center;
-  gap: clamp(1.6rem, 4vw, 4.5rem);
+  gap: clamp(1.4rem, 3vw, 3.4rem);
   height: 100%;
   will-change: transform;
+}
+
+/* The copy runs along the foot of the wall, so the frames hang clear of it. */
+@media (min-width: 768px) {
+  .fs-exhibition__copy {
+    display: grid;
+    grid-template-columns: minmax(0, 36rem) auto;
+    align-items: end;
+    justify-content: space-between;
+    column-gap: 2rem;
+  }
+
+  .fs-exhibition__copy > * {
+    grid-column: 1;
+    margin-bottom: 0.5rem;
+  }
+
+  .fs-exhibition__copy > :last-child {
+    grid-column: 2;
+    grid-row: 1 / 3;
+    margin-bottom: 0.4rem;
+  }
+
+  .fs-exhibition__copy .fs-copy__desc {
+    max-width: none;
+  }
 }
 
 .fs-exhibition__light {
@@ -252,15 +280,15 @@
 }
 
 .fs-frame--lg {
-  width: min(36vw, calc((100svh - var(--fs-top) - var(--fs-bottom) - 12rem) * 1.6));
+  width: min(42vw, calc(var(--hang) * 1.6));
 }
 
 .fs-frame--md {
-  width: min(25vw, calc((100svh - var(--fs-top) - var(--fs-bottom) - 12rem) * 1.12));
+  width: min(25vw, calc(var(--hang) * 1.1));
 }
 
 .fs-frame--sm {
-  width: min(9.5vw, calc((100svh - var(--fs-top) - var(--fs-bottom) - 14rem) * 0.42));
+  width: min(9.5vw, calc(var(--hang) * 0.34));
 }
 
 .fs-frame__work {
