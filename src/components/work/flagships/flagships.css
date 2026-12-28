@@ -20,7 +20,7 @@
 
 @media (max-width: 767px) {
   .flagships {
-    --k: 0.85;
+    --k: 1;
     --fs-index-h: 3rem;
     --fs-top: calc(var(--header-height) + 0.4rem);
     --fs-bottom: calc(var(--fs-index-h) + 0.9rem);

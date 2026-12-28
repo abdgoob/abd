@@ -34,7 +34,9 @@ export function SmoothScroll() {
       lerp: 0.085,
       smoothWheel: true,
       syncTouch: false,
-      wheelMultiplier: 0.94,
+      // The pace of the whole page: a little less travel per wheel notch than the platform's own,
+      // so each scroll-driven beat has time to read.
+      wheelMultiplier: 0.84,
       touchMultiplier: 1,
     });
 

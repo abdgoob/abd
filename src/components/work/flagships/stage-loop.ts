@@ -1,6 +1,7 @@
 /**
  * The flagship stage's timeline: one pinned track split into scenes and the transitions between
- * them. Lengths are in vh of scroll (×0.85 on narrow screens, applied in CSS).
+ * them. Lengths are in vh of scroll (scaled by --k in CSS). Handovers are given room to breathe,
+ * so they pass slower than the scenes they join.
  */
 
 export type SceneCtx = { narrow: boolean; reduce: boolean };
@@ -15,13 +16,13 @@ export type SceneHandle = {
 export type Segment = { id: string; len: number; kind: "scene" | "transition" };
 
 export const SEGMENTS: readonly Segment[] = [
-  { id: "james-robbins", len: 120, kind: "scene" },
-  { id: "to-crav", len: 50, kind: "transition" },
-  { id: "crav", len: 160, kind: "scene" },
-  { id: "to-prodwb", len: 50, kind: "transition" },
-  { id: "prodwb", len: 110, kind: "scene" },
-  { id: "to-mccann-window", len: 60, kind: "transition" },
-  { id: "mccann-window", len: 140, kind: "scene" },
+  { id: "james-robbins", len: 112, kind: "scene" },
+  { id: "to-crav", len: 85, kind: "transition" },
+  { id: "crav", len: 180, kind: "scene" },
+  { id: "to-prodwb", len: 85, kind: "transition" },
+  { id: "prodwb", len: 150, kind: "scene" },
+  { id: "to-mccann-window", len: 95, kind: "transition" },
+  { id: "mccann-window", len: 220, kind: "scene" },
   { id: "exit", len: 15, kind: "transition" },
 ];
 
