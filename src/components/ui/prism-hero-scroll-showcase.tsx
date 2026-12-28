@@ -394,17 +394,17 @@ function drawWord(canvas: HTMLCanvasElement, text: string, font: string, rows = 
   if (!word) return
   if (rows === 1) {
     let size = h * 0.98
-    ctx.font = `800 ${size}px ${font}`
+    ctx.font = `800 semi-expanded ${size}px ${font}`
     const m = ctx.measureText(word).width
     if (m > w * 0.97) size *= (w * 0.97) / m
-    ctx.font = `800 ${size}px ${font}`
+    ctx.font = `800 semi-expanded ${size}px ${font}`
     ctx.textAlign = "center"
     ctx.fillText(word, w / 2, h * 0.53)
     return
   }
   const rowH = h / rows
   const size = rowH * 0.92
-  ctx.font = `800 ${size}px ${font}`
+  ctx.font = `800 semi-expanded ${size}px ${font}`
   ctx.textAlign = "left"
   const step = ctx.measureText(word).width + size * 0.35
   for (let r = 0; r < rows; r++) {
@@ -451,7 +451,7 @@ export function PrismHeroScrollShowcase({
   distortion = 1,
   grain = 0.3,
   spinSpeed = 0.4,
-  fontFamily = 'Helvetica, "Helvetica Neue", Arial, sans-serif',
+  fontFamily = 'var(--font-archivo), Helvetica, Arial, sans-serif',
   labels: labelsProp,
   skipHref = "#activity",
   contactHref = null,
@@ -705,20 +705,22 @@ export function PrismHeroScrollShowcase({
     wall.mesh.position.set(6, 0, -9)
     wall.mesh.scale.set(46, 46, 1)
 
+    // A canvas cannot read a CSS variable: it gets the family the page resolved.
+    const canvasFont = getComputedStyle(document.body).fontFamily
     let drawnHero = ""
     let drawnPortal = ""
     const redrawWords = () => {
       drawnHero = live.current.heroWord
       drawnPortal = live.current.portalWord
-      drawWord(hero.canvas, drawnHero, fontFamily)
-      drawWord(portal.canvas, drawnPortal, fontFamily)
-      drawWord(wall.canvas, drawnPortal, fontFamily, 5)
+      drawWord(hero.canvas, drawnHero, canvasFont)
+      drawWord(portal.canvas, drawnPortal, canvasFont)
+      drawWord(wall.canvas, drawnPortal, canvasFont, 5)
       hero.tex.needsUpdate = portal.tex.needsUpdate = wall.tex.needsUpdate = true
       queueUpload(hero.tex)
       queueUpload(portal.tex)
       queueUpload(wall.tex)
       ghostTitles.forEach((g, i) => {
-        drawWord(g.canvas, projects[i]?.title ?? "", fontFamily)
+        drawWord(g.canvas, projects[i]?.title ?? "", canvasFont)
         g.tex.needsUpdate = true
         queueUpload(g.tex)
       })
@@ -908,7 +910,7 @@ export function PrismHeroScrollShowcase({
       warmDone++
     }
     if (document.fonts?.load) {
-      document.fonts.load(`800 64px ${fontFamily}`).catch(() => undefined).then(() => document.fonts.ready).then(drawWordsOnce, drawWordsOnce)
+      document.fonts.load(`800 semi-expanded 64px ${canvasFont}`).catch(() => undefined).then(() => document.fonts.ready).then(drawWordsOnce, drawWordsOnce)
     } else drawWordsOnce()
 
     // Follow host theme switches. `style` is deliberately not observed: the host writes
@@ -1462,7 +1464,7 @@ export function PrismHeroScrollShowcase({
       for (const d of disposables) d.dispose()
       renderer.dispose()
     }
-  }, [projects, featured, fontFamily])
+  }, [projects, featured])
 
   const style = {
     "--psx-accent": accent,

@@ -1,8 +1,12 @@
 import type { Metadata } from "next";
+import { Archivo } from "next/font/google";
 import type { ReactNode } from "react";
 import { ExperienceProviders } from "@/components/motion/ExperienceProviders";
 import { SiteHeader } from "@/components/layout/SiteHeader";
 import "./globals.css";
+
+/** One variable family for the whole site, set a little wide (see body in globals.css). Self-hosted by Next. */
+const archivo = Archivo({ subsets: ["latin"], axes: ["wdth"], variable: "--font-archivo", display: "swap" });
 
 const metadataBase = process.env.NEXT_PUBLIC_SITE_URL
   ? new URL(process.env.NEXT_PUBLIC_SITE_URL)
@@ -19,7 +23,7 @@ export const metadata: Metadata = {
 
 export default function RootLayout({ children }: { children: ReactNode }) {
   return (
-    <html lang="en">
+    <html lang="en" className={archivo.variable}>
       <body>
         <a className="skip-link" href="#main-content">Skip to content</a>
         <ExperienceProviders>
