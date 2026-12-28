@@ -103,7 +103,8 @@ const SHOTS = [
   { slug: "crav", name: "mobile-menu", device: "mobile", wait: 6000, url: "https://www.cravburgers.shop/menu" },
 
   { slug: "prodwb", name: "landing", device: "desktop", wait: 15000, dither: true },
-  { slug: "prodwb", name: "works", device: "desktop", wait: 12000, prepare: scrollToSelector("#works"), dither: true },
+  // 1.25 screens into the pinned section: the second release, PINK EYES, sits level in the centre.
+  { slug: "prodwb", name: "pink-eyes", device: "desktop", wait: 12000, prepare: scrollToSelector("#works", 1125), dither: true },
   { slug: "prodwb", name: "vault", device: "desktop", wait: 12000, prepare: scrollToSelector("#vault"), dither: true },
   { slug: "prodwb", name: "licensing", device: "desktop", wait: 12000, prepare: scrollToSelector("#licensing") },
   { slug: "prodwb", name: "mobile-hero", device: "mobile", wait: 15000 },
