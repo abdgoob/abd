@@ -1776,7 +1776,7 @@ html[data-hero-dim="true"] .site-nav a.site-nav__cta--calendly {
    ------------------------------------------------------------------------- */
 .activity {
   position: relative;
-  height: 320vh;
+  height: 305vh;
   background: var(--paper);
   color: var(--ink);
   --skyline-bg: var(--paper);
@@ -1815,51 +1815,6 @@ html[data-hero-dim="true"] .site-nav a.site-nav__cta--calendly {
   color: inherit;
   text-decoration: none;
   border-bottom: 1px solid currentColor;
-}
-
-.activity__views {
-  display: flex;
-  gap: 0.25rem;
-  padding: 0.2rem;
-  border: 1px solid var(--line);
-  border-radius: 999px;
-}
-
-.activity__views button {
-  min-height: 2.1rem;
-  padding: 0 1rem;
-  border: 0;
-  border-radius: 999px;
-  background: none;
-  color: color-mix(in srgb, var(--ink) 66%, transparent);
-  font: inherit;
-  letter-spacing: inherit;
-  text-align: center;
-  text-transform: inherit;
-  white-space: nowrap;
-  cursor: pointer;
-  transition:
-    background-color 220ms ease,
-    color 220ms ease;
-}
-
-.activity__views button:hover {
-  color: var(--ink);
-}
-
-.activity__views button[aria-pressed="true"] {
-  background: var(--ink);
-  color: var(--paper);
-}
-
-.activity__views button:focus-visible {
-  outline: 2px solid var(--ink);
-  outline-offset: 2px;
-}
-
-.activity__missing {
-  max-width: 34rem;
-  margin: 0;
 }
 
 /* The headline runs along one line where it fits, which leaves the height to the skyline. */
@@ -2037,7 +1992,7 @@ html[data-hero-dim="true"] .site-nav a.site-nav__cta--calendly {
 
 @media (max-width: 767px) {
   .activity {
-    height: 240vh;
+    height: 270vh;
   }
 
   .activity__stats {
@@ -2047,18 +2002,6 @@ html[data-hero-dim="true"] .site-nav a.site-nav__cta--calendly {
 
   .skyline__foot > .skyline__hint {
     display: none;
-  }
-
-  .activity__views {
-    order: 3;
-    width: 100%;
-  }
-
-  .activity__views button {
-    flex: 1;
-    min-height: 2.5rem;
-    padding: 0 0.4rem;
-    letter-spacing: 0.04em;
   }
 
   .activity__title {
@@ -2109,13 +2052,8 @@ html[data-hero-dim="true"] .site-nav a.site-nav__cta--calendly {
     gap: 0.45rem;
   }
 
-  .skyline__legend,
-  .activity__kicker {
+  .skyline__legend {
     display: none;
-  }
-
-  .activity__views button {
-    min-height: 2.1rem;
   }
 }
 

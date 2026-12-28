@@ -1,7 +1,7 @@
 import type { ContributionDay } from "./skyline-model";
 
 /**
- * The Skyline Demo's dataset: a simulated year, drawn for its shape. It is illustrative and has
+ * The activity skyline's dataset: a simulated year, drawn for its shape. It is illustrative and has
  * nothing to do with the owner's GitHub account; the section labels it so wherever it is shown.
  * The same seed always gives the same year, so the chart, headline and stats agree.
  */
