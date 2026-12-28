@@ -12,9 +12,9 @@ export const site: SiteConfig = {
 
 export const positioning = {
   primary:
-    "I build premium e-commerce and AI-powered websites for agencies and small businesses — frontend to backend.",
+    "I build premium e-commerce and AI-powered websites, frontend to backend.",
   supporting:
-    "E-commerce, business and AI-powered websites delivered in weeks — with fast communication and obsessive attention to detail.",
+    "Delivered in weeks, with fast communication and obsessive attention to detail.",
 };
 
 export const services: readonly ServiceItem[] = [
@@ -22,35 +22,35 @@ export const services: readonly ServiceItem[] = [
     index: "01",
     title: "E-commerce",
     description:
-      "Premium digital storefronts combining strong branding, product discovery and smooth purchasing experiences.",
+      "Storefronts with strong branding and smooth buying.",
     ctaLabel: "Discuss your store",
   },
   {
     index: "02",
     title: "AI-powered websites",
     description:
-      "Modern websites and digital products that combine premium frontend experiences with practical AI functionality.",
+      "Premium websites with AI that does something practical.",
     ctaLabel: "Discuss your AI project",
   },
   {
     index: "03",
     title: "Business websites",
     description:
-      "High-quality business websites designed around credibility, communication and lead generation.",
+      "Built for credibility, clarity and new leads.",
     ctaLabel: "Discuss your website",
   },
   {
     index: "04",
     title: "Landing pages",
     description:
-      "Focused, polished landing experiences designed for campaigns, launches and offers.",
+      "One focused page for a campaign, launch or offer.",
     ctaLabel: "Build a landing page",
   },
   {
     index: "05",
     title: "Custom web experiences",
     description:
-      "Interactive websites combining frontend design, motion and backend functionality.",
+      "Interactive ideas, designed and built end to end.",
     ctaLabel: "Discuss your idea",
   },
 ];
@@ -59,22 +59,22 @@ export const processSteps: readonly ProcessStep[] = [
   {
     index: "01",
     title: "Understand",
-    body: "We talk through what you're building, who it's for and what the website needs to accomplish.",
+    body: "What you're building, who it's for and what it must do.",
   },
   {
     index: "02",
     title: "Build & show",
-    body: "I build quickly and share working previews throughout the project instead of disappearing for weeks.",
+    body: "Working previews early, and all the way through.",
   },
   {
     index: "03",
     title: "Refine",
-    body: "We review details together. Small decisions are discussed instead of guessed.",
+    body: "We review the details together. No guessing.",
   },
   {
     index: "04",
     title: "Launch",
-    body: "I finish the frontend, backend and responsive experience and prepare everything for production.",
+    body: "Finished on every screen and ready for production.",
   },
 ];
 
@@ -86,11 +86,27 @@ export const about = {
   ctaLabel: "Tell me what you're building",
 };
 
+/** The About section: the person, in the first person. (`about` above is quoted by the work chapter.) */
+export const person = {
+  kicker: "Abdullah",
+  title: ["Independent", "Creative", "Developer"],
+  body:
+    "I design websites and write the code behind them, so the person you talk to is the person who makes it.",
+  /** What one person does here, in the order it happens. */
+  crafts: [
+    { claim: "I direct it.", line: "Creative direction" },
+    { claim: "I engineer it.", line: "Frontend engineering, on every screen" },
+    { claim: "I make it move.", line: "Interactive motion" },
+    { claim: "I make it work.", line: "Stores, AI features and the backend" },
+  ],
+  ctaLabel: "Tell me what you're building",
+} as const;
+
 export const contact = {
   kicker: "Have a project in mind?",
   title: "Let's make it impossible to ignore.",
   body:
-    "Share what you're building, what needs to change and where you want the website to take the business. Book a focused call or send the details directly on WhatsApp.",
+    "Tell me what you're building and where you want it to go.",
   primaryCtaLabel: "Book a call",
   secondaryCtaLabel: "WhatsApp me",
 };

@@ -37,22 +37,6 @@ export function ScrollMotion() {
               0,
             );
         }
-
-        gsap.utils
-          .toArray<HTMLElement>(".service-row, .process-row")
-          .forEach((target) => {
-            gsap.fromTo(
-              target,
-              { y: 54, opacity: 0 },
-              {
-                y: 0,
-                opacity: 1,
-                duration: 0.82,
-                ease: "power3.out",
-                scrollTrigger: { trigger: target, start: "top 91%", once: true },
-              },
-            );
-          });
       });
 
       media.add("all", () => {
@@ -102,38 +86,6 @@ export function ScrollMotion() {
             },
           );
         }
-
-        gsap.utils
-          .toArray<HTMLElement>(
-            ".work-chapter__statement, .home-section__intro h2, .about-section h2, .contact-section h2",
-          )
-          .forEach((target) => {
-            gsap.fromTo(
-              target,
-              { yPercent: 24, opacity: 0 },
-              {
-                yPercent: 0,
-                opacity: 1,
-                duration: 0.92,
-                ease: "power4.out",
-                scrollTrigger: { trigger: target, start: "top 91%", once: true },
-              },
-            );
-          });
-
-        gsap.utils.toArray<HTMLElement>(".home-section__intro > p, .about-section__grid > div").forEach((target) => {
-          gsap.fromTo(
-            target,
-            { y: 32, opacity: 0 },
-            {
-              y: 0,
-              opacity: 1,
-              duration: 0.7,
-              ease: "power3.out",
-              scrollTrigger: { trigger: target, start: "top 92%", once: true },
-            },
-          );
-        });
 
         requestAnimationFrame(() => ScrollTrigger.refresh());
       });
