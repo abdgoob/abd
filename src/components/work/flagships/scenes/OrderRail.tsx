@@ -6,7 +6,7 @@ import type { Flagship, Shot } from "@/data/flagships";
 import { sceneShots } from "@/data/flagships";
 import type { Project } from "@/data/types";
 import { SceneCopy, type ExploreHandler } from "../SceneCopy";
-import { createWriter, easeInOut, seg, stepAt, type SceneHandle } from "../stage-loop";
+import { createWriter, easeInOut, glide, lerp, type SceneHandle, seg, stepAt } from "../stage-loop";
 
 type Props = {
   flagship: Flagship;
@@ -27,22 +27,24 @@ const STEPS: readonly { shot: Shot; name: string; note: string }[] = [
   { shot: crav.spices, name: "Spice", note: "What goes into it" },
 ];
 const COUNT = STEPS.length + 1;
+/** How far the steps that are not in hand sit back. Full size is layout size, so the lifted one is crisp. */
+const REST_SCALE = 0.76;
 
 /**
- * CRAV Burgers, "The Order Rail": the visit laid out as a ticket. Scrolling down pulls the rail
- * sideways while a giant CRAV slides the other way; the last stop is the real page on a phone.
+ * CRAV Burgers, "The Order Rail": the visit laid out as a ticket, all five stops in view. Scrolling
+ * down takes each one in hand in turn while a giant CRAV slides behind; the last stop is the
+ * real page on a phone.
  */
 export function OrderRail({ flagship, project, onExplore, onSeek, anchorId, ref }: Props) {
   const rootRef = useRef<HTMLElement>(null);
   const writer = useMemo(() => createWriter(), []);
-  const geometry = useRef({ travel: 0, page: 0, narrow: false });
+  const geometry = useRef({ rail: 0, widths: [] as number[], lefts: [] as number[], slide: 0, page: 0, narrow: false });
   const els = useRef<{
-    track: HTMLElement | null;
     word: HTMLElement | null;
     page: HTMLElement | null;
     steps: HTMLElement[];
     items: HTMLElement[];
-  }>({ track: null, word: null, page: null, steps: [], items: [] });
+  }>({ word: null, page: null, steps: [], items: [] });
 
   useEffect(() => {
     const root = rootRef.current;
@@ -51,7 +53,6 @@ export function OrderRail({ flagship, project, onExplore, onSeek, anchorId, ref 
     const page = root.querySelector<HTMLElement>("[data-phone-page]");
     const screen = root.querySelector<HTMLElement>("[data-phone-screen]");
     els.current = {
-      track,
       word: root.querySelector<HTMLElement>("[data-word]"),
       page,
       steps: Array.from(root.querySelectorAll<HTMLElement>("[data-step]")),
@@ -61,8 +62,11 @@ export function OrderRail({ flagship, project, onExplore, onSeek, anchorId, ref 
       const narrow = window.matchMedia("(max-width: 767px)").matches;
       geometry.current = {
         narrow,
-        // The rail starts one page margin in and ends one page margin from the right edge.
-        travel: track && !narrow ? Math.max(0, 2 * track.offsetLeft + track.offsetWidth - root.clientWidth) : 0,
+        // Layout positions (offset*), so the transforms below never feed back into them.
+        rail: track?.clientWidth ?? 0,
+        widths: els.current.steps.map((s) => s.offsetWidth),
+        lefts: els.current.steps.map((s) => s.offsetLeft - els.current.steps[0].offsetLeft),
+        slide: root.clientWidth * 0.2,
         page: page && screen ? Math.max(0, page.offsetHeight - screen.clientHeight) : 0,
       };
     };
@@ -70,6 +74,7 @@ export function OrderRail({ flagship, project, onExplore, onSeek, anchorId, ref 
     const ro = new ResizeObserver(measure);
     ro.observe(root);
     if (page) ro.observe(page);
+    els.current.steps.forEach((s) => ro.observe(s));
     return () => ro.disconnect();
   }, []);
 
@@ -78,26 +83,50 @@ export function OrderRail({ flagship, project, onExplore, onSeek, anchorId, ref 
     (): SceneHandle => ({
       render(local, { reduce }) {
         const { put, attr } = writer;
-        const { travel, page: pageTravel, narrow } = geometry.current;
-        const { track, word, page, steps, items } = els.current;
+        const { rail, widths, lefts, slide, page: pageTravel, narrow } = geometry.current;
+        const { word, page, steps, items } = els.current;
         if (reduce) {
-          put(track, "transform", "");
           put(word, "transform", "");
           put(page, "transform", "");
-          steps.forEach((s) => attr(s, "data-current", null));
-          items.forEach((s) => attr(s, "data-current", null));
+          steps.forEach((s) => {
+            attr(s, "data-current", null);
+            put(s, "transform", "");
+            put(s, "--step-scale", "");
+          });
+          items.forEach((s) => {
+            attr(s, "data-current", null);
+            put(s, "transform", "");
+          });
           return;
         }
         const t = easeInOut(seg(local, 0.04, 0.96));
-        put(track, "transform", narrow ? "" : `translate3d(${(-travel * t).toFixed(1)}px,0,0)`);
-        put(word, "transform", narrow ? "" : `translate3d(${(travel * 0.35 * t).toFixed(1)}px,0,0)`);
+        put(word, "transform", narrow ? "" : `translate3d(${(slide * t).toFixed(1)}px,0,0)`);
         // On the phone the real mobile page scrolls: through the whole scene when narrow,
         // through the last stop on wide screens.
-        const scroll = narrow ? seg(local, 0.05, 0.95) : seg(local, 0.62, 1);
+        const scroll = narrow ? seg(local, 0.05, 0.95) : seg(local, 0.76, 1);
         put(page, "transform", `translate3d(0,${(-pageTravel * scroll).toFixed(1)}px,0)`);
         const current = stepAt(local, COUNT);
-        steps.forEach((s, k) => attr(s, "data-current", k === current ? "" : null));
-        items.forEach((s, k) => attr(s, "data-current", k === current ? "" : null));
+        // The step in hand stands at full size and its neighbours sit back. It holds through the
+        // middle of its stretch, then hands over to the next one as the scroll moves on.
+        const pos = Math.min(COUNT - 1, Math.max(0, local * COUNT - 0.5));
+        const lift = (k: number) => 1 - glide(seg(Math.abs(pos - k), 0.2, 0.8));
+        // The row always runs margin to margin: as one step grows its neighbours make room, and
+        // what is left is shared out as even gaps.
+        const scales = steps.map((_, k) => lerp(REST_SCALE, 1, lift(k)));
+        const used = widths.reduce((sum, w, k) => sum + w * scales[k], 0);
+        const gap = (rail - used) / (COUNT - 1);
+        let x = 0;
+        steps.forEach((s, k) => {
+          attr(s, "data-current", k === current ? "" : null);
+          // Narrow screens show only the phone, always at full size.
+          put(s, "transform", narrow ? "" : `translate3d(${(x - lefts[k]).toFixed(1)}px,0,0)`);
+          put(s, "--step-scale", narrow ? "" : scales[k].toFixed(4));
+          x += widths[k] * scales[k] + gap;
+        });
+        items.forEach((s, k) => {
+          attr(s, "data-current", k === current ? "" : null);
+          put(s, "transform", narrow ? `scale(${lerp(0.96, 1.1, lift(k)).toFixed(4)})` : "");
+        });
       },
       enter(t) {
         // The red word slams in from the right edge as the daylight comes on.
@@ -160,7 +189,7 @@ export function OrderRail({ flagship, project, onExplore, onSeek, anchorId, ref 
                   <span className="fs-step__name">{name}</span>
                 </span>
                 <span className="fs-step__shot">
-                  <Image src={shot.src} alt={shot.alt} width={shot.width} height={shot.height} sizes="(max-width: 767px) 1px, 40vw" />
+                  <Image src={shot.src} alt={shot.alt} width={shot.width} height={shot.height} sizes="(max-width: 767px) 1px, 26vw" />
                 </span>
                 <span className="fs-step__note">{note}</span>
               </button>
@@ -187,7 +216,7 @@ export function OrderRail({ flagship, project, onExplore, onSeek, anchorId, ref 
                       alt={flagship.preview.tall.alt}
                       width={flagship.preview.tall.width}
                       height={flagship.preview.tall.height}
-                      sizes="(max-width: 767px) 44vw, 16vw"
+                      sizes="(max-width: 767px) 44vw, 12vw"
                     />
                   ) : null}
                 </span>
