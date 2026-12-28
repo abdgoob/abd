@@ -20,7 +20,6 @@ export function Archive() {
     <section id="work-archive" className="fs-archive" aria-labelledby="fs-archive-title">
       <header className="fs-archive__head">
         <h3 id="fs-archive-title">Archive</h3>
-        <p>{String(items.length).padStart(2, "0")} projects</p>
       </header>
       <div className="fs-archive__body">
         <ol className="fs-archive__list">
@@ -79,7 +78,7 @@ export function Archive() {
         </figure>
       </div>
       <p className="fs-archive__foot">
-        <sup>1</sup> Zen&apos;s Den has no live site; its images are original editorial artwork made for this portfolio.
+        <sup>1</sup> Original artwork made for this portfolio; no live site.
       </p>
     </section>
   );

@@ -141,12 +141,12 @@ export const projects = [
     slug: "james-robbins",
     title: ["JAMES", "ROBBINS"],
     compactTitle: "JAMES CD ROBBINS",
-    category: "Artist & Production Designer Portfolio",
+    category: "Artist Portfolio",
     role: "Design & Development",
     shortDescription:
-      "A gallery-grade portfolio for an artist and production designer, bringing film and television sets, fine art and commissions into one atmospheric experience.",
+      "Film sets, fine art and commissions, shown like an exhibition.",
     longDescription:
-      "James CD Robbins is an artist and production designer whose work spans film and television sets and fine-art painting. The site presents set galleries with production notes, an oil-painting collection with details and shop links, production design credits with sketches, set photos and mattes, and a commissions inquiry flow.",
+      "James CD Robbins is an artist and production designer. The site brings together his film and television sets, oil paintings with shop links, production credits and a way to commission him.",
     liveUrl: "https://jamescdrobbins.com/",
     contactLabel: "Want something like this?",
     cover: jamesRobbinsCover,
@@ -171,9 +171,9 @@ export const projects = [
     category: "E-commerce / Restaurant",
     role: "Design & Development",
     shortDescription:
-      "A motion-led restaurant commerce experience combining bold art direction, product discovery and an interactive ordering flow.",
+      "A loud, motion-led burger brand with a menu made for browsing.",
     longDescription:
-      "CRAV turns a bold restaurant identity into a practical commerce journey. Oversized typography and food storytelling lead into expressive menu discovery, product detail and a responsive ordering flow.",
+      "CRAV turns a bold restaurant identity into an easy path from the first burger to the menu, with oversized type and food up front.",
     liveUrl: "https://www.cravburgers.shop/",
     contactLabel: "Want a website like this?",
     cover: cravMedia[0],
@@ -195,7 +195,7 @@ export const projects = [
     slug: "vortex",
     title: ["VOR", "TEX"],
     compactTitle: "VORTEX",
-    category: "GYM / FITNESS EXPERIENCE",
+    category: "Gym / Fitness",
     role: "Design & Development",
     shortDescription:
       "A bold fitness website built around strong visual hierarchy, immersive motion, clear membership positioning, and a high-energy digital experience designed to make the gym feel as powerful online as it does in person.",
@@ -220,7 +220,7 @@ export const projects = [
     slug: "zens-den",
     title: ["ZEN'S", "DEN"],
     compactTitle: "ZEN'S DEN",
-    category: "Restaurant / Interactive Experience",
+    category: "Restaurant",
     role: "Design & Development",
     shortDescription:
       "A cinematic restaurant website built around immersive menu exploration, interactive storytelling and a premium black-and-gold visual identity.",
@@ -245,12 +245,12 @@ export const projects = [
     slug: "prodwb",
     title: ["PROD", "WB"],
     compactTitle: "PRODWB",
-    category: "Music Producer / Beatmaker Portfolio",
+    category: "Music Producer Portfolio",
     role: "Design & Development",
     shortDescription:
-      "A premium producer portfolio pairing dark editorial art direction with reactive avatar interaction and cinematic motion.",
+      "A dark, cinematic portfolio with an avatar that reacts to you.",
     longDescription:
-      "A premium music producer and beatmaker portfolio with a dark editorial aesthetic, DitherVeil avatar interaction, cinematic transitions, bold typography and an immersive selected-work experience.",
+      "A portfolio for a music producer: dark editorial styling, an avatar that reacts to the pointer and cinematic transitions between the work.",
     liveUrl: "https://prodwb.vercel.app/",
     contactLabel: "Want something like this?",
     cover: prodwbCover,
@@ -271,7 +271,7 @@ export const projects = [
     slug: "liberty-landscapes",
     title: ["LIBERTY", "LANDSCAPES"],
     compactTitle: "LIBERTY LANDSCAPES",
-    category: "Landscaping / Lead Generation",
+    category: "Landscaping",
     role: "Design & Development",
     shortDescription:
       "A premium landscaping website combining cinematic outdoor imagery with a refined, conversion-focused planning journey.",
@@ -296,7 +296,7 @@ export const projects = [
     slug: "irish-house",
     title: ["THE", "HOUSE"],
     compactTitle: "THE HOUSE / IRISH HOUSE",
-    category: "Hospitality / Irish Public House",
+    category: "Irish Public House",
     role: "Design & Development",
     shortDescription:
       "An immersive contemporary Irish public-house experience shaped by cinematic scrolling, expressive type and hospitality storytelling.",
@@ -324,9 +324,9 @@ export const projects = [
     category: "Windows / Home Improvement",
     role: "Design & Development",
     shortDescription:
-      "A polished mobile-first consultation that turns replacement-window planning into a clear, guided homeowner journey.",
+      "Window planning, turned into a clear step-by-step guide on your phone.",
     longDescription:
-      "A mobile-first replacement-window consultation experience that guides homeowners through rooms, window problems, options, photo uploads and project details in a polished interactive flow.",
+      "A mobile-first consultation that walks homeowners through rooms, window problems, options and photos, one step at a time.",
     liveUrl: "https://mobile-mockup-orpin.vercel.app/",
     contactLabel: "Want something like this?",
     cover: mccannWindowCover,

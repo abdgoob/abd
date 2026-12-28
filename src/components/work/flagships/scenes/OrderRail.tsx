@@ -191,7 +191,6 @@ export function OrderRail({ flagship, project, onExplore, onSeek, anchorId, ref 
                 <span className="fs-step__shot">
                   <Image src={shot.src} alt={shot.alt} width={shot.width} height={shot.height} sizes="(max-width: 767px) 1px, 26vw" />
                 </span>
-                <span className="fs-step__note">{note}</span>
               </button>
             </li>
           ))}
@@ -221,7 +220,6 @@ export function OrderRail({ flagship, project, onExplore, onSeek, anchorId, ref 
                   ) : null}
                 </span>
               </span>
-              <span className="fs-step__note">The same page, scrolled on a phone</span>
             </button>
           </li>
         </ol>

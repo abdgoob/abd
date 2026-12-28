@@ -124,7 +124,7 @@ export function ProjectDialog({ request, whatsappUrl, onClose, onClosed }: Props
             <section className="fs-dialog__block">
               <h3>What it does</h3>
               <ul className="fs-dialog__list">
-                {project.capabilities.map((c) => (
+                {project.capabilities.slice(0, 4).map((c) => (
                   <li key={c}>{c}</li>
                 ))}
               </ul>

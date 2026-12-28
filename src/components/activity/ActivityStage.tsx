@@ -45,15 +45,14 @@ export function ActivityStage({ user, profileUrl }: ActivityStageProps) {
   const df = useMemo(() => new Intl.DateTimeFormat("en-US", { month: "short", day: "numeric", timeZone: "UTC" }), []);
 
   const statItems = [
-    { label: "Active days", value: stats.activeDays, units: ["day", "days"], sub: "of 365 simulated" },
+    { label: "Active days", value: stats.activeDays, units: ["day", "days"] },
     {
       label: "Busiest day",
       value: stats.busiest.count,
       units: ["contribution", "contributions"],
       sub: stats.busiest.date ? df.format(dayMs(stats.busiest.date)) : "None yet",
     },
-    { label: "Longest streak", value: stats.longest.days, units: ["day", "days"], sub: "in a row" },
-    { label: "Closing streak", value: stats.current.days, units: ["day", "days"], sub: "to December 31" },
+    { label: "Longest streak", value: stats.longest.days, units: ["day", "days"] },
   ];
 
   useEffect(() => {
@@ -229,7 +228,7 @@ export function ActivityStage({ user, profileUrl }: ActivityStageProps) {
             unit="simulated contribution"
             source="in an illustrative year, not GitHub statistics,"
             showYear={false}
-            note={<span data-activity-note>Illustrative visualization with simulated data, not my GitHub statistics</span>}
+            note={<span data-activity-note>Simulated data, not my GitHub statistics</span>}
           />
         </div>
 
@@ -244,7 +243,7 @@ export function ActivityStage({ user, profileUrl }: ActivityStageProps) {
                 <span className="activity__unit" data-unit-one={item.units[0]} data-unit-many={item.units[1]}>
                   {item.value === 1 ? item.units[0] : item.units[1]}
                 </span>
-                <span className="activity__sub">{item.sub}</span>
+                {item.sub ? <span className="activity__sub">{item.sub}</span> : null}
               </dd>
             </div>
           ))}

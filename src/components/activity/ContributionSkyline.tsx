@@ -790,7 +790,7 @@ export function ContributionSkyline({
 
       <div className="skyline__foot">
         {note}
-        <span className="skyline__hint">Hover a day for details · arrow keys to explore</span>
+        <span className="skyline__hint">Hover a day for details</span>
         <div className="skyline__legend" onMouseLeave={() => setLegendLevel(-1)}>
           <span>Less</span>
           {swatches.map((c, i) => (
