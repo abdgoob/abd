@@ -30,6 +30,27 @@
   --font-sans: var(--font-archivo), Helvetica, Arial, sans-serif;
 }
 
+/* Arial Bold at Archivo's widths, for the two big pieces of type that would move when the font arrives. */
+@font-face {
+  font-family: "Archivo Name";
+  src: local("Arial Bold"), local("Arial-BoldMT");
+  font-weight: 100 900;
+  size-adjust: 107.7%;
+  ascent-override: 81.5%;
+  descent-override: 19.5%;
+  line-gap-override: 0%;
+}
+
+@font-face {
+  font-family: "Archivo Count";
+  src: local("Arial Bold"), local("Arial-BoldMT");
+  font-weight: 100 900;
+  size-adjust: 126.6%;
+  ascent-override: 69.3%;
+  descent-override: 16.6%;
+  line-gap-override: 0%;
+}
+
 * {
   box-sizing: border-box;
 }
@@ -327,6 +348,7 @@ body:not([data-loaded="true"]) .site-header::before {
 
 .hero__title {
   /* The name is built around the glass A, whose own width it keeps. */
+  font-family: Archivo, "Archivo Name", Helvetica, Arial, sans-serif;
   font-stretch: 103%;
   position: absolute;
   top: calc(59svh - 1.17 * var(--hero-name));
@@ -934,6 +956,7 @@ body:not([data-loaded="true"]) .site-header::before {
 }
 
 .page-loader__number {
+  font-family: Archivo, "Archivo Count", Helvetica, Arial, sans-serif;
   font-size: clamp(4.5rem, 12vw, 11.5rem);
   font-weight: 800;
   font-variant-numeric: tabular-nums;

@@ -233,3 +233,28 @@ test("the typeface loads and every big line fits its window", async ({ page }, t
     }
   }
 });
+
+test("a slow font never moves the name or the loader", async ({ page, context }, testInfo) => {
+  test.skip(testInfo.project.name === "desktop-webkit", "measures the stand-in face, the same in every engine");
+  const widths = async (target: typeof page) => {
+    await target.goto("/?webgl-off", { waitUntil: "domcontentloaded" });
+    await target.evaluate(() => document.fonts.ready);
+    return target.evaluate(() =>
+      [".hero__title-name", ".page-loader__number"].map((selector) => {
+        const style = getComputedStyle(document.querySelector(selector)!);
+        const probe = document.createElement("span");
+        probe.textContent = selector.includes("name") ? "BDULLAH" : "100";
+        probe.style.cssText = `position:absolute;white-space:nowrap;font-family:${style.fontFamily};font-weight:${style.fontWeight};font-stretch:${style.fontStretch};font-variant-numeric:${style.fontVariantNumeric};font-size:200px;letter-spacing:0`;
+        document.body.append(probe);
+        const { width } = probe.getBoundingClientRect();
+        probe.remove();
+        return width;
+      }),
+    );
+  };
+  const loaded = await widths(page);
+  const slow = await context.newPage();
+  await slow.route(/\.woff2/, (route) => route.abort());
+  const standIn = await widths(slow);
+  loaded.forEach((width, i) => expect(Math.abs(standIn[i] / width - 1), `text ${i}`).toBeLessThan(0.02));
+});
