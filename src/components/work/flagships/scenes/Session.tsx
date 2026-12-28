@@ -6,7 +6,7 @@ import type { Flagship, Shot } from "@/data/flagships";
 import { prodwbDither, sceneShots } from "@/data/flagships";
 import type { Project } from "@/data/types";
 import { SceneCopy, type ExploreHandler } from "../SceneCopy";
-import { createWriter, seg, type SceneHandle } from "../stage-loop";
+import { createWriter, glide, lerp, seg, type SceneHandle } from "../stage-loop";
 
 type Props = {
   flagship: Flagship;
@@ -23,6 +23,11 @@ const CLIPS: readonly { shot: Shot; dither: string; name: string }[] = [
   { shot: prodwb.works, dither: prodwbDither.works, name: "Selected works" },
   { shot: prodwb.vault, dither: prodwbDither.vault, name: "The Vault" },
 ];
+
+/** Half the length of a dissolve between two clips, in clips. */
+const BLEND = 0.24;
+/** The stretch of each clip in which the playhead crosses the monitor. */
+const SWEEP = [0.22, 0.76] as const;
 
 /** Decorative arrangement lanes: bar lengths in % of a lane (no audio, purely a drawing). */
 const LANES = [
@@ -126,24 +131,40 @@ export function Session({ flagship, project, onExplore, anchorId, ref }: Props) 
         const { lanes, width, height, narrow } = geometry.current;
         const { playhead, scrub, clips, dithers, blocks, now } = els.current;
         if (reduce) {
-          clips.forEach((c) => put(c, "visibility", ""));
+          clips.forEach((c) => {
+            for (const prop of ["visibility", "opacity", "transform"]) put(c, prop, "");
+            c.inert = false;
+          });
           dithers.forEach((d) => put(d, "clip-path", ""));
           return;
         }
-        const pos = seg(local, 0.03, 0.97) * CLIPS.length;
+        const pos = seg(local, 0.02, 0.98) * CLIPS.length;
         const active = Math.min(CLIPS.length - 1, Math.floor(pos));
-        const within = Math.min(1, pos - active);
+        // The first section has nothing to dissolve from, so its sweep starts sooner.
+        const from = (k: number) => k + (k ? SWEEP[0] : 0.08);
+        const sweep = (k: number) => seg(pos, from(k), k + SWEEP[1]);
+        const within = sweep(active);
         put(playhead, "transform", `translate3d(${((pos / CLIPS.length) * lanes).toFixed(1)}px,0,0)`);
         put(
           scrub,
           "transform",
           narrow ? `translate3d(0,${(within * height).toFixed(1)}px,0)` : `translate3d(${(within * width).toFixed(1)}px,0,0)`,
         );
-        // A hard cut between clips, like a beat change; hidden clips can be neither clicked nor focused.
-        clips.forEach((c, k) => put(c, "visibility", k === active ? "visible" : "hidden"));
+        // The line fades out at the end of its sweep and in again at the next start, never jumping back in view.
+        put(scrub, "opacity", (seg(pos, from(active) - 0.02, from(active) + 0.06) * (1 - seg(pos, active + SWEEP[1] - 0.04, active + SWEEP[1] + 0.04))).toFixed(3));
+        // Each section dissolves in over the one before it, which stays whole underneath: no cut and no
+        // dip to black. Shown clips inherit, so they go dark with their scene.
+        const shown = clips.map((_, k) => (k ? glide(seg(pos, k - BLEND, k + BLEND)) : 1));
+        clips.forEach((c, k) => {
+          const covered = k + 1 < shown.length && shown[k + 1] >= 1;
+          put(c, "visibility", shown[k] > 0 && !covered ? "inherit" : "hidden");
+          put(c, "opacity", shown[k].toFixed(3));
+          put(c, "transform", `scale(${lerp(1.05, 1, shown[k]).toFixed(4)})`);
+          if (c.inert !== (k !== active)) c.inert = k !== active;
+        });
         dithers.forEach((d, k) => {
           // Played (behind the playhead) is clear; still to play stays dithered.
-          const cut = k < active ? 100 : k > active ? 0 : within * 100;
+          const cut = sweep(k) * 100;
           put(d, "clip-path", narrow ? `inset(${cut.toFixed(2)}% 0 0 0)` : `inset(0 0 0 ${cut.toFixed(2)}%)`);
         });
         blocks.forEach((b, k) => attr(b, "data-current", k === active ? "" : null));

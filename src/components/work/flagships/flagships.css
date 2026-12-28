@@ -821,6 +821,9 @@
   letter-spacing: 0.1em;
   text-transform: uppercase;
   white-space: nowrap;
+  transition:
+    background-color 400ms ease,
+    color 400ms ease;
 }
 
 .fs-session__block[data-current] {
@@ -897,6 +900,12 @@
   font-weight: 700;
   letter-spacing: 0.1em;
   text-transform: uppercase;
+  transition: opacity 250ms ease;
+}
+
+/* While two sections dissolve, only the one in play is named. */
+.fs-clip[inert] .fs-clip__name {
+  opacity: 0;
 }
 
 @media (max-width: 767px) {
