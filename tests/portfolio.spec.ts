@@ -1,4 +1,6 @@
 import { expect, test, type Locator, type Page } from "@playwright/test";
+import { demoDays, DEMO_END } from "../src/components/activity/demo-year";
+import { buildModel } from "../src/components/activity/skyline-model";
 
 const projectSlugs = [
   "james-robbins",
@@ -381,22 +383,39 @@ test("archive lists exactly the four other projects", async ({ page }) => {
   }
 });
 
-test("GitHub activity is a scroll-driven skyline of the real contribution year", async ({ page }, testInfo) => {
+test("the demo year is dense, spread over every month and reproducible", async ({}, testInfo) => {
+  test.skip(testInfo.project.name !== "desktop-chromium");
+  const days = demoDays();
+  expect(demoDays()).toEqual(days);
+  expect(days).toHaveLength(365);
+  const { stats, cells } = buildModel(days, DEMO_END);
+  expect(stats.total).toBeGreaterThanOrEqual(870);
+  expect(stats.total).toBeLessThanOrEqual(930);
+  expect(stats.activeDays).toBeGreaterThanOrEqual(200);
+  expect(stats.activeDays).toBeLessThanOrEqual(280);
+  for (let month = 1; month <= 12; month += 1) {
+    const active = cells.filter((cell) => cell.count > 0 && Number(cell.date.slice(5, 7)) === month);
+    expect(active.length, `month ${month}`).toBeGreaterThanOrEqual(12);
+  }
+  // Occasional skyscrapers over a varied city.
+  const towers = cells.filter((cell) => cell.count >= stats.busiest.count * 0.6).length;
+  expect(towers).toBeGreaterThanOrEqual(6);
+  expect(towers).toBeLessThanOrEqual(24);
+  expect(new Set(cells.map((cell) => cell.count)).size).toBeGreaterThanOrEqual(10);
+});
+
+test("activity opens on the labelled skyline demo and switches to the live GitHub year", async ({ page }, testInfo) => {
   await page.goto("/?webgl-off");
   await waitForExperience(page);
 
   const section = page.locator("#activity");
   await expect(section.getByRole("heading", { level: 2 })).toBeAttached();
-  const profile = section.locator(".activity__profile");
-  await expectExternal(profile, "https://github.com/abdgoob");
-  const state = await section.getAttribute("data-activity-state");
-  test.skip(state !== "ready", "GitHub's calendar could not be read when the page was built");
+  await expectExternal(section.locator(".activity__profile"), "https://github.com/abdgoob");
 
   // A pinned stage: the section is several viewports of scroll with a sticky stage inside.
   const span = await section.evaluate((element) => (element as HTMLElement).offsetHeight / window.innerHeight);
   expect(span).toBeGreaterThan(testInfo.project.name === "mobile-chromium" ? 2 : 2.5);
   await expect(section.locator(".activity__stage")).toHaveCSS("position", "sticky");
-  await expect(section.locator("canvas")).toHaveAttribute("role", "img");
 
   const scrollTo = (fraction: number) =>
     section.evaluate((element, at) => {
@@ -407,24 +426,51 @@ test("GitHub activity is a scroll-driven skyline of the real contribution year",
         }),
       );
     }, fraction);
+  const expectStats = async () => {
+    const stats = section.locator("[data-activity-stat]");
+    await expect(stats).toHaveCount(4);
+    for (const stat of await stats.all()) {
+      const target = await stat.getAttribute("data-activity-stat");
+      await expect(stat.locator("[data-activity-value]")).toHaveText(Number(target).toLocaleString("en-US"));
+      await expect.poll(() => stat.evaluate((element) => Number(getComputedStyle(element).opacity))).toBeGreaterThan(0.99);
+    }
+  };
 
   // The start of the scroll: nothing counted or written yet.
   await scrollTo(0);
   await expect.poll(() => section.locator("[data-activity-stat]").first().evaluate((element) => Number(getComputedStyle(element).opacity))).toBeLessThan(0.05);
 
-  // The end: every stat written and counted up to the value GitHub reports.
+  // The demo is the default, says what it is, and every number comes from its own dataset.
   await scrollTo(1);
-  const stats = section.locator("[data-activity-stat]");
-  await expect(stats).toHaveCount(4);
-  for (let index = 0; index < 4; index += 1) {
-    const stat = stats.nth(index);
-    const target = await stat.getAttribute("data-activity-stat");
-    await expect(stat.locator("[data-activity-value]")).toHaveText(Number(target).toLocaleString("en-US"));
-    await expect.poll(() => stat.evaluate((element) => Number(getComputedStyle(element).opacity))).toBeGreaterThan(0.99);
+  const demo = section.getByRole("button", { name: "Skyline demo" });
+  const live = section.getByRole("button", { name: "Live GitHub activity" });
+  await expect(section).toHaveAttribute("data-activity-view", "demo");
+  await expect(demo).toHaveAttribute("aria-pressed", "true");
+  await expect(section.locator("[data-activity-note]")).toBeVisible();
+  await expect(section.locator("[data-activity-note]")).toContainText(/simulated.*not my GitHub statistics/i);
+  await expectStats();
+  const { stats: year } = buildModel(demoDays(), DEMO_END);
+  await expect(section.locator("[data-activity-total]")).toHaveText(String(year.total));
+  const targets = await section.locator("[data-activity-stat]").evaluateAll((els) => els.map((el) => Number((el as HTMLElement).dataset.activityStat)));
+  expect(targets).toEqual([year.activeDays, year.busiest.count, year.longest.days, year.current.days]);
+  await expect(section.locator("canvas")).toHaveAttribute("role", "img");
+  await expect(section.locator("canvas")).toHaveAttribute("aria-label", new RegExp(`^${year.total} simulated contributions`));
+
+  // Live shows what GitHub reports, and nothing of the demo.
+  await live.click();
+  await expect(section).toHaveAttribute("data-activity-view", "live");
+  await expect(live).toHaveAttribute("aria-pressed", "true");
+  await expect(section.locator("[data-activity-note]")).not.toContainText(/simulated/i);
+  if ((await section.getAttribute("data-activity-state")) === "ready") {
+    await expectStats();
+    const total = Number((await section.locator("canvas").getAttribute("aria-label"))!.split(" ")[0].replace(/,/g, ""));
+    await expect(section.locator("canvas")).toHaveAttribute("aria-label", /^[\d,]+ contributions? on GitHub/);
+    await expect(section.locator("[data-activity-total]")).toHaveText(total.toLocaleString("en-US"));
+  } else {
+    await expect(section.locator("canvas")).toHaveCount(0);
   }
-  // The headline total matches the canvas' accessible summary.
-  const total = await section.locator("[data-activity-total]").textContent();
-  await expect(section.locator("canvas")).toHaveAttribute("aria-label", new RegExp(`^${total} contributions? on GitHub`));
+  await demo.click();
+  await expect(section.locator("[data-activity-total]")).toHaveText(String(year.total));
 });
 
 test("WebGL work chapter opens with the prism and Approach sheet, then hands the portal to the flagship stage", async ({

@@ -1,6 +1,6 @@
 // Pure maths for the contribution skyline: dates, grid, levels, stats, camera and colour.
-// Adapted from the "Contribution Skyline" component (21st.dev); the generated sample year is
-// left out on purpose: the chart only ever draws real days.
+// Adapted from the "Contribution Skyline" component (21st.dev); the chart draws the
+// days it is given; the only simulated year is the labelled one in demo-year.ts.
 
 export type ContributionDay = { date: string; count: number };
 export type Cell = { date: string; count: number; level: number; week: number; day: number };
@@ -174,7 +174,7 @@ export const mixRGB = (a: RGB, b: RGB, t: number): RGB => [
 ];
 export const luminance = (c: RGB): number => (0.2126 * c[0] + 0.7152 * c[1] + 0.0722 * c[2]) / 255;
 
-/** The year the chart shows, its stats and month labels, from real days only. */
+/** The year the chart shows, its stats and month labels. */
 export const buildModel = (data: readonly ContributionDay[], endDate?: string, weekStart = 0, locale = "en-US") => {
   const dates = data.map((d) => dayMs(d.date)).filter(Number.isFinite);
   const end = endDate ? dayMs(endDate) : dates.length ? Math.max(...dates) : dayMs(new Date());

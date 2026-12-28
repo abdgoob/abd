@@ -1795,9 +1795,10 @@ html[data-hero-dim="true"] .site-nav a.site-nav__cta--calendly {
 
 .activity__head {
   display: flex;
-  align-items: baseline;
+  flex-wrap: wrap;
+  align-items: center;
   justify-content: space-between;
-  gap: 1rem;
+  gap: 0.6rem 1rem;
   padding-top: 0.7rem;
   border-top: 1px solid var(--line);
   font-size: 0.7rem;
@@ -1816,11 +1817,58 @@ html[data-hero-dim="true"] .site-nav a.site-nav__cta--calendly {
   border-bottom: 1px solid currentColor;
 }
 
+.activity__views {
+  display: flex;
+  gap: 0.25rem;
+  padding: 0.2rem;
+  border: 1px solid var(--line);
+  border-radius: 999px;
+}
+
+.activity__views button {
+  min-height: 2.1rem;
+  padding: 0 1rem;
+  border: 0;
+  border-radius: 999px;
+  background: none;
+  color: color-mix(in srgb, var(--ink) 66%, transparent);
+  font: inherit;
+  letter-spacing: inherit;
+  text-align: center;
+  text-transform: inherit;
+  white-space: nowrap;
+  cursor: pointer;
+  transition:
+    background-color 220ms ease,
+    color 220ms ease;
+}
+
+.activity__views button:hover {
+  color: var(--ink);
+}
+
+.activity__views button[aria-pressed="true"] {
+  background: var(--ink);
+  color: var(--paper);
+}
+
+.activity__views button:focus-visible {
+  outline: 2px solid var(--ink);
+  outline-offset: 2px;
+}
+
+.activity__missing {
+  max-width: 34rem;
+  margin: 0;
+}
+
+/* The headline runs along one line where it fits, which leaves the height to the skyline. */
 .activity__title {
   display: flex;
-  flex-direction: column;
+  flex-wrap: wrap;
+  column-gap: 0.24em;
   margin: 0;
-  font-size: clamp(2.3rem, 6vw, 6.6rem);
+  font-size: clamp(2.1rem, min(4.5vw, 9svh), 5.6rem);
   font-weight: 800;
   line-height: 0.92;
   letter-spacing: -0.065em;
@@ -1962,6 +2010,11 @@ html[data-hero-dim="true"] .site-nav a.site-nav__cta--calendly {
   color: color-mix(in srgb, var(--ink) 55%, transparent);
 }
 
+.skyline__foot [data-activity-note] {
+  color: var(--ink);
+  font-weight: 700;
+}
+
 .skyline__legend {
   display: flex;
   align-items: center;
@@ -1992,24 +2045,78 @@ html[data-hero-dim="true"] .site-nav a.site-nav__cta--calendly {
     gap: 0.8rem;
   }
 
-  .skyline__foot > span:first-child {
+  .skyline__foot > .skyline__hint {
     display: none;
+  }
+
+  .activity__views {
+    order: 3;
+    width: 100%;
+  }
+
+  .activity__views button {
+    flex: 1;
+    min-height: 2.5rem;
+    padding: 0 0.4rem;
+    letter-spacing: 0.04em;
+  }
+
+  .activity__title {
+    display: block;
+    font-size: clamp(1.7rem, min(9.4vw, 4.4svh), 2.6rem);
+  }
+
+  .activity__stat dd {
+    margin-top: 0.1rem;
+  }
+
+  .activity__sub {
+    display: none;
+  }
+
+  .activity__value {
+    font-size: 1.5rem;
   }
 }
 
-.activity[data-activity-state="unavailable"] {
-  height: auto;
+/* Short windows: the stats close up so the skyline keeps the height. */
+@media (min-width: 768px) and (max-height: 840px) {
+  .activity__stage {
+    gap: 0.7rem;
+    padding-bottom: 1rem;
+  }
+
+  .activity__stats {
+    padding-top: 0.6rem;
+  }
+
+  .activity__stat dd {
+    margin-top: 0;
+  }
+
+  .activity__value {
+    font-size: 2rem;
+  }
+
+  .activity__sub {
+    display: inline;
+    margin-left: 0.5rem;
+  }
 }
 
-.activity[data-activity-state="unavailable"] .activity__stage {
-  position: relative;
-  height: auto;
-  min-height: 70svh;
-  align-content: start;
-}
+@media (max-width: 767px) and (max-height: 720px) {
+  .activity__stage {
+    gap: 0.45rem;
+  }
 
-.activity[data-activity-state="unavailable"] .activity__line {
-  clip-path: none;
+  .skyline__legend,
+  .activity__kicker {
+    display: none;
+  }
+
+  .activity__views button {
+    min-height: 2.1rem;
+  }
 }
 
 @media (prefers-reduced-motion: reduce) {

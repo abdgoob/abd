@@ -4,8 +4,8 @@
  * Contribution Skyline: a year of GitHub activity as a heat map that folds up into an
  * isometric skyline. Adapted from the 21st.dev "Contribution Skyline" component for this site:
  * scroll drives the scene (`setScene(morph, yaw)` from the section's frame loop) instead of a
- * timer and a 2D/3D toggle, colours come from the site's tokens, and there is no generated
- * sample year: it only ever draws the days it is given.
+ * timer and a 2D/3D toggle, colours come from the site's tokens, tall days are drawn as
+ * buildings (floor lines and a stepped crown), and the caller says where the days come from.
  *
  * One scene, not two charts: every day is a box on a grid; the flat view is that grid seen
  * straight down, the skyline is the same grid seen from the corner, and each week's bars
@@ -42,6 +42,12 @@ type ContributionSkylineProps = {
   /** Four colours, lightest activity -> heaviest. */
   palette: readonly [string, string, string, string];
   unit?: string;
+  /** Where the days come from, for the chart's accessible summary. */
+  source?: string;
+  /** Whether dates are read out with their year. */
+  showYear?: boolean;
+  /** A caption under the chart, before the hint. */
+  note?: React.ReactNode;
   unitPlural?: string;
   locale?: string;
   heightScale?: number;
@@ -111,6 +117,9 @@ export function ContributionSkyline({
   palette,
   unit = "contribution",
   unitPlural,
+  source = "on GitHub",
+  showYear = true,
+  note,
   locale = "en-US",
   heightScale = 1,
   initialMorph = 0,
@@ -129,8 +138,8 @@ export function ContributionSkyline({
 
   const plural = unitPlural ?? unit + "s";
   const nf = React.useMemo(() => new Intl.NumberFormat(locale), [locale]);
-  const dfy = React.useMemo(() => new Intl.DateTimeFormat(locale, { month: "short", day: "numeric", year: "numeric", timeZone: "UTC" }), [locale]);
-  const dfl = React.useMemo(() => new Intl.DateTimeFormat(locale, { weekday: "long", month: "long", day: "numeric", year: "numeric", timeZone: "UTC" }), [locale]);
+  const dfy = React.useMemo(() => new Intl.DateTimeFormat(locale, { month: "short", day: "numeric", year: showYear ? "numeric" : undefined, timeZone: "UTC" }), [locale, showYear]);
+  const dfl = React.useMemo(() => new Intl.DateTimeFormat(locale, { weekday: showYear ? "long" : undefined, month: "long", day: "numeric", year: showYear ? "numeric" : undefined, timeZone: "UTC" }), [locale, showYear]);
   const noun = (n: number) => (n === 1 ? unit : plural);
   const describe = (i: number) => {
     const c = model.cells[i];
@@ -183,6 +192,7 @@ export function ContributionSkyline({
     const dy = new Float32Array(n);
     const lv = new Uint8Array(n);
     const hgt = new Float32Array(n);
+    const crowned = new Uint8Array(n);
     const zs = new Float32Array(n);
     const hover = new Float32Array(n);
     const dim = new Float32Array(n);
@@ -199,7 +209,7 @@ export function ContributionSkyline({
       wk[i] = c.week;
       dy[i] = c.day;
       lv[i] = c.level;
-      hgt[i] = barHeight(c.count, m.max, cfg.current.heightScale);
+      crowned[i] = m.max > 0 && c.count >= m.max * 0.58 ? 1 : 0;
     }
     // The first week worth moving in on: two weeks before the first day with activity.
     let firstActive = -1;
@@ -258,7 +268,7 @@ export function ContributionSkyline({
         if (wk[i] < lo) continue;
         const x0 = wk[i] + off;
         const y0 = dy[i] + off;
-        const z = full ? hgt[i] * e : zs[i];
+        const z = (full ? hgt[i] * e : zs[i]) + (crowned[i] ? 1.5 * smoothstep(0.55, 0.95, e) : 0);
         add(x0, y0, z);
         add(x0 + w, y0, z);
         add(x0, y0 + w, z);
@@ -283,6 +293,9 @@ export function ContributionSkyline({
       if (!w || !n) return;
       W = w;
       room = roomFor();
+      // In a wide, shallow room the towers come down a little so the whole city can be larger.
+      const squat = Math.max(0.6, Math.min(1, (3 * Math.min(room, W)) / W));
+      for (let i = 0; i < n; i++) hgt[i] = barHeight(m.cells[i].count, m.max, cfg.current.heightScale * squat);
       // Narrow layouts give the weekday names' column to the grid; rows get too tight to label.
       gutter = W < 520 ? 0 : labelW;
       dpr = Math.min(2, window.devicePixelRatio || 1);
@@ -290,7 +303,7 @@ export function ContributionSkyline({
       const H2 = 20 + 4 + ((b2.maxy - b2.miny) / (b2.maxx - b2.minx)) * (W - gutter - 4);
       const b3 = extent(camera(1), 1, true);
       const natural = ((b3.maxy - b3.miny) / (b3.maxx - b3.minx)) * (W - 40) + 40;
-      const H3 = Math.max(Math.min(natural, W * 0.62, 560), Math.min(natural, 220));
+      const H3 = Math.max(Math.min(natural, W * 0.8, 760), Math.min(natural, 220));
       // One fixed height for the whole morph: the scroll stage never relayouts while it plays.
       H = Math.ceil(Math.max(H2, Math.min(H3, room)));
       canvas.width = Math.round(W * dpr);
@@ -321,7 +334,7 @@ export function ContributionSkyline({
           maxy: lerp(b.maxy, near.maxy, frameIn),
         };
       }
-      const pad = lerp(2, 20, e);
+      const pad = lerp(2, W < 520 ? 4 : 8, e);
       const left = pad + gutter * (1 - e);
       const top = pad + 20 * (1 - e);
       const aw = W - left - pad;
@@ -430,6 +443,17 @@ export function ContributionSkyline({
       }
       ctx.globalAlpha = 1;
 
+      // Architecture comes in with the skyline: flat, a day is just its square.
+      const detail = smoothstep(0.55, 0.95, e);
+      const floor = 0.62;
+      const quad = (points: readonly (readonly [number, number, number])[], fill: string) => {
+        ctx.beginPath();
+        points.forEach(([x, y, z], c) => (c ? ctx.lineTo(px(x, y), py(x, y, z)) : ctx.moveTo(px(x, y), py(x, y, z))));
+        ctx.closePath();
+        ctx.fillStyle = fill;
+        ctx.fill();
+      };
+
       for (let k = 0; k < n; k++) {
         const i = order[k];
         if (plainDay[i]) continue;
@@ -476,7 +500,40 @@ export function ContributionSkyline({
           ctx.lineWidth = 1;
           ctx.stroke();
         }
+        const z = zs[i] + hover[i] * lift;
+        if (detail > 0.01 && z > 1.2 && floor * ce * s > 2.2) {
+          const x0 = wk[i] + off;
+          const y0 = dy[i] + off;
+          const x1 = x0 + w;
+          const y1 = y0 + w;
+          // Floors: one hairline per storey, wrapped round both faces in a single stroke.
+          ctx.beginPath();
+          for (let h = floor; h < z - 0.2; h += floor) {
+            ctx.moveTo(px(x0, y1), py(x0, y1, h));
+            ctx.lineTo(px(x1, y1), py(x1, y1, h));
+            ctx.lineTo(px(x1, y0), py(x1, y0, h));
+          }
+          ctx.strokeStyle = "rgba(" + bg[0] + "," + bg[1] + "," + bg[2] + "," + (0.26 * detail).toFixed(3) + ")";
+          ctx.lineWidth = 0.8;
+          ctx.stroke();
+          // Skyscrapers step in to a crown.
+          if (crowned[i]) {
+            for (const [inset, from, to] of [[0.17, 0, 0.75], [0.33, 0.75, 1.5]] as const) {
+              const a0 = x0 + inset * w;
+              const a1 = x1 - inset * w;
+              const b0 = y0 + inset * w;
+              const b1 = y1 - inset * w;
+              const lo = z + from * detail;
+              const hi = z + to * detail;
+              quad([[a0, b1, lo], [a1, b1, lo], [a1, b1, hi], [a0, b1, hi]], rgb(r * 0.84, g * 0.84, bl * 0.84));
+              quad([[a1, b0, lo], [a1, b1, lo], [a1, b1, hi], [a1, b0, hi]], rgb(r * 0.68, g * 0.68, bl * 0.68));
+              quad([[a0, b0, hi], [a1, b0, hi], [a1, b1, hi], [a0, b1, hi]], rgb(r + (bg[0] - r) * 0.14, g + (bg[1] - g) * 0.14, bl + (bg[2] - bl) * 0.14));
+            }
+          }
+        }
         if (hv > 0.02) {
+          ctx.beginPath();
+          quadPath(ctx, polys, o, radius);
           ctx.strokeStyle = "rgba(" + fg[0] + "," + fg[1] + "," + fg[2] + "," + (0.85 * hv).toFixed(3) + ")";
           ctx.lineWidth = 1.5;
           ctx.stroke();
@@ -713,7 +770,7 @@ export function ContributionSkyline({
             tabIndex={0}
             role="img"
             aria-label={
-              nf.format(stats.total) + " " + noun(stats.total) + " on GitHub from " + range +
+              nf.format(stats.total) + " " + noun(stats.total) + " " + source + " from " + range +
               ", drawn as a heat map that rises into a skyline. Use the arrow keys to read individual days."
             }
             className="skyline__canvas"
@@ -732,7 +789,8 @@ export function ContributionSkyline({
       </div>
 
       <div className="skyline__foot">
-        <span>Hover a day for details · arrow keys to explore</span>
+        {note}
+        <span className="skyline__hint">Hover a day for details · arrow keys to explore</span>
         <div className="skyline__legend" onMouseLeave={() => setLegendLevel(-1)}>
           <span>Less</span>
           {swatches.map((c, i) => (
