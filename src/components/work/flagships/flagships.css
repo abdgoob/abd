@@ -977,15 +977,22 @@
   position: relative;
   display: grid;
   place-items: center;
-  height: min(46rem, calc(100svh - var(--fs-top) - var(--fs-bottom)));
+  height: min(44rem, calc(100svh - var(--fs-top) - var(--fs-bottom) - 4rem));
   aspect-ratio: 0.78;
-  overflow: hidden;
+  container-type: size;
+  perspective: 1500px;
   border: clamp(10px, 1.05vw, 16px) solid #17343d;
   border-radius: 4px;
   background: #dfe8e7;
   box-shadow:
     inset 0 0 0 1px rgba(255, 255, 255, 0.45),
     0 2rem 4rem -2rem rgba(23, 52, 61, 0.5);
+}
+
+.fs-window__opening {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
 }
 
 .fs-window__view {
@@ -1001,53 +1008,102 @@
   object-fit: cover;
 }
 
-.fs-window__mullion {
+/* The two sashes: glass and glazing bars, hinged on the outside edges. */
+.fs-window__door {
+  --bar: clamp(4px, 0.42vw, 6.5px);
   position: absolute;
-  z-index: 1;
-  background: #17343d;
-}
-
-.fs-window__mullion--v {
   top: 0;
   bottom: 0;
-  left: 50%;
-  width: clamp(8px, 0.85vw, 13px);
-  translate: -50% 0;
+  z-index: 3;
+  width: 50%;
+  border: 0 solid #17343d;
+  background:
+    linear-gradient(#17343d, #17343d) 50% 50% / 100% calc(2 * var(--bar)) no-repeat,
+    linear-gradient(118deg, rgba(255, 255, 255, 0.34) 0 22%, rgba(255, 255, 255, 0.08) 22% 46%, rgba(255, 255, 255, 0.24) 46% 54%, rgba(255, 255, 255, 0.08) 54%);
+  pointer-events: none;
+  will-change: transform;
 }
 
-.fs-window__mullion--h {
-  top: 50%;
-  right: 0;
+.fs-window__door--l {
   left: 0;
-  height: clamp(8px, 0.85vw, 13px);
-  translate: 0 -50%;
+  border-right-width: var(--bar);
+  transform-origin: 0 50%;
+}
+
+.fs-window__door--r {
+  right: 0;
+  border-left-width: var(--bar);
+  transform-origin: 100% 50%;
+}
+
+.fs-window__shadow {
+  position: absolute;
+  bottom: -4%;
+  left: 8%;
+  z-index: 1;
+  width: 84%;
+  height: 26%;
+  background: radial-gradient(closest-side, rgba(15, 31, 36, 0.55), rgba(15, 31, 36, 0.2) 55%, transparent);
+  opacity: 0;
+  pointer-events: none;
 }
 
 .fs-window__phone {
-  position: relative;
+  --edge: 0.55rem;
+  position: absolute;
+  top: 50%;
+  left: 50%;
   z-index: 2;
-  height: 86%;
-  aspect-ratio: 390 / 844;
-  padding: 0;
-  border: 0.55rem solid #0f1f24;
-  border-radius: 2.2rem;
+  translate: -50% -50%;
+  display: block;
+  padding: var(--edge);
+  border: 0;
+  border-radius: 2.4rem;
   background: #0f1f24;
-  box-shadow: 0 1.6rem 3rem -1rem rgba(15, 31, 36, 0.6);
+  box-shadow: inset 0 0 0 1.5px #4a6169;
   cursor: pointer;
-  transition: transform 450ms var(--ease-out);
+  transform-style: preserve-3d;
+  will-change: transform;
 }
 
-.fs-window__phone:hover,
-.fs-window__phone:focus-visible {
-  transform: translateY(-4px);
+/* The body behind the face: rounded layers a few pixels apart read as one solid edge. */
+.fs-window__depth {
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  background: #2f444b;
+  transform: translateZ(calc(var(--layer) * -2.5px));
+}
+
+.fs-window__depth:nth-child(3n) {
+  background: #48606a;
+}
+
+.fs-window__display {
+  position: relative;
+  display: block;
+  /* Taller than the opening: once out, it stands in front of the frame. */
+  height: calc(112cqh - 2 * var(--edge));
+  aspect-ratio: 390 / 844;
+  overflow: hidden;
+  border-radius: 1.9rem;
+  background: #f7f4ee;
+}
+
+.fs-window__column {
+  display: block;
+  will-change: transform;
 }
 
 .fs-window__screen {
-  position: absolute;
-  inset: 0;
+  display: block;
+  aspect-ratio: 390 / 844;
   overflow: hidden;
-  border-radius: 1.65rem;
   background: #fff;
+}
+
+.fs-window__screen--tall {
+  aspect-ratio: 390 / 2532;
 }
 
 .fs-window__screen img {
@@ -1056,6 +1112,13 @@
   height: 100%;
   object-fit: cover;
   object-position: top;
+}
+
+.fs-window__glare {
+  position: absolute;
+  inset: 0 -60%;
+  background: linear-gradient(108deg, transparent 40%, rgba(255, 255, 255, 0.2) 47%, rgba(255, 255, 255, 0.05) 55%, transparent 60%);
+  pointer-events: none;
 }
 
 .fs-window__steps {
@@ -1161,10 +1224,22 @@
 
   .fs-window__frame {
     grid-row: 2;
+    align-self: center;
     justify-self: center;
-    height: 100%;
+    height: calc(100% - 2.4rem);
     max-width: 100%;
     min-height: 0;
+    perspective: 1000px;
+  }
+
+  .fs-window__phone {
+    --edge: 0.35rem;
+    border-radius: 1.7rem;
+  }
+
+  .fs-window__display {
+    height: calc(106cqh - 2 * var(--edge));
+    border-radius: 1.35rem;
   }
 
   .fs-window__copy {
@@ -1486,33 +1561,43 @@ html[data-handover] .site-header a[data-over="light"]:not(.site-nav__cta--calend
   gap: clamp(0.6rem, 2vw, 2rem);
   height: auto;
   aspect-ratio: auto;
+  container-type: normal;
   padding: clamp(1rem, 3vw, 3rem);
 }
 
-.flagships[data-motion="reduce"] .fs-window__mullion,
-.flagships[data-motion="reduce"] .fs-window__view {
+.flagships[data-motion="reduce"] :is(.fs-window__door, .fs-window__opening, .fs-window__shadow, .fs-window__depth, .fs-window__glare) {
   display: none;
 }
 
 .flagships[data-motion="reduce"] .fs-window__phone {
-  display: flex;
-  gap: clamp(0.6rem, 2vw, 2rem);
+  position: relative;
+  top: auto;
+  left: auto;
+  translate: none;
   width: 100%;
   max-width: 64rem;
-  height: auto;
-  aspect-ratio: auto;
-  border: 0;
+  padding: 0;
   background: none;
   box-shadow: none;
 }
 
+.flagships[data-motion="reduce"] .fs-window__display {
+  height: auto;
+  aspect-ratio: auto;
+  overflow: visible;
+  background: none;
+}
+
+.flagships[data-motion="reduce"] .fs-window__column {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: clamp(0.6rem, 2vw, 2rem);
+}
+
 .flagships[data-motion="reduce"] .fs-window__screen {
-  position: relative;
-  inset: auto;
-  flex: 1;
   aspect-ratio: 390 / 844;
   border: 0.4rem solid #0f1f24;
-  opacity: 1 !important;
+  border-radius: 1.65rem;
 }
 
 @media (max-width: 767px) {
@@ -1520,8 +1605,7 @@ html[data-handover] .site-header a[data-over="light"]:not(.site-nav__cta--calend
     grid-template-columns: minmax(0, 1fr);
   }
 
-  .flagships[data-motion="reduce"] .fs-window__phone {
-    display: grid;
+  .flagships[data-motion="reduce"] .fs-window__column {
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
 
