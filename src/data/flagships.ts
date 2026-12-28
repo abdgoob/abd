@@ -89,7 +89,7 @@ const crav = {
 
 const prodwb = {
   hero: D("/media/prodwb/prodwb-landing.webp", "PRODWB hero: a red, point-lit sculpted head above the giant PRODWB wordmark on black", "Hero"),
-  works: D("/media/prodwb/prodwb-works.webp", "PRODWB selected works: the GEEKED release as a spinning disc with its track details", "Selected works"),
+  works: D("/media/prodwb/prodwb-pink-eyes.webp", "PRODWB selected works: the PINK EYES release as a disc in the centre, between GEEKED and 30 FOR 30, with its track details", "Selected works"),
   vault: D("/media/prodwb/prodwb-vault.webp", "PRODWB beat vault: “The Vault.” above a searchable list of beats with licence buttons", "The Vault"),
   licensing: D(
     "/media/prodwb/prodwb-licensing.webp",
@@ -213,7 +213,7 @@ export const flagships: readonly Flagship[] = [
 /** PRODWB's dithered twins, revealed clear as the playhead passes. */
 export const prodwbDither = {
   hero: "/media/prodwb/prodwb-landing-dither.webp",
-  works: "/media/prodwb/prodwb-works-dither.webp",
+  works: "/media/prodwb/prodwb-pink-eyes-dither.webp",
   vault: "/media/prodwb/prodwb-vault-dither.webp",
 } as const;
 
