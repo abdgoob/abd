@@ -315,6 +315,56 @@ test("every handover is a continuous wipe with no scene showing through another"
   }
 });
 
+test("the CRAV step in hand stands out from its neighbours", async ({ page }, testInfo) => {
+  test.skip(testInfo.project.name === "mobile-chromium", "phones show the ticket list and one phone instead");
+  await page.goto("/?webgl-off");
+  await waitForExperience(page);
+  const steps = page.locator('[data-flagship="crav"] [data-step] .fs-step__card');
+  await expect(steps).toHaveCount(5);
+  for (const [width, height] of [
+    [1892, 700],
+    [1100, 700],
+    [1440, 900],
+  ] as const) {
+    await page.setViewportSize({ width, height });
+    for (let current = 0; current < 5; current += 1) {
+      const label = `step ${current + 1} at ${width}x${height}`;
+      await scrollToScene(page, "crav", (current + 0.5) / 5);
+      // Drawn size against layout size: 1 for the step in hand, clearly less for the others.
+      await expect
+        .poll(
+          () =>
+            steps.evaluateAll(
+              (els, current) =>
+                els.every((el, index) => {
+                  const scale = el.getBoundingClientRect().width / (el as HTMLElement).offsetWidth;
+                  return index === current ? scale > 0.99 : scale > 0.7 && scale < 0.85;
+                }),
+              current,
+            ),
+          { message: label },
+        )
+        .toBe(true);
+      // Prominent, but clear of its neighbours, the copy above and the chapter index below.
+      const shots = await page
+        .locator('[data-flagship="crav"] [data-step] :is(.fs-step__shot, .fs-phone)')
+        .evaluateAll((els) => els.map((el) => el.getBoundingClientRect()).map((r) => [r.left, r.right]));
+      for (let i = 1; i < shots.length; i += 1) expect(shots[i][0], label).toBeGreaterThan(shots[i - 1][1]);
+      // The whole order is on screen at once, whichever step is in hand.
+      expect(shots[0][0], label).toBeGreaterThanOrEqual(0);
+      expect(shots[4][1], label).toBeLessThanOrEqual(width);
+      const card = (await steps.nth(current).boundingBox())!;
+      const copy = (await page.locator('[data-flagship="crav"] [data-flagship-copy]').boundingBox())!;
+      const index = (await page.locator("[data-chapter-index]").boundingBox())!;
+      expect(card.y, label).toBeGreaterThanOrEqual(copy.y + copy.height);
+      expect(card.y + card.height, label).toBeLessThanOrEqual(index.y);
+      expect(card.x, label).toBeGreaterThanOrEqual(0);
+      expect(card.x + card.width, label).toBeLessThanOrEqual(width);
+      expect(copy.x + copy.width, label).toBeLessThanOrEqual(width);
+    }
+  }
+});
+
 test("project dialog opens from button and hash, traps and restores focus", async ({ page }, testInfo) => {
   await page.goto("/?webgl-off#work-crav");
   await waitForExperience(page);
@@ -383,6 +433,111 @@ test("archive lists exactly the four other projects", async ({ page }) => {
   }
 });
 
+test("no part of a scene shows once the scroll has left it", async ({ page }) => {
+  await page.goto("/?webgl-off");
+  await waitForExperience(page);
+  // Visit every scene first, then come back: whatever a scene switched on must go dark with it.
+  for (const slug of [...flagshipSlugs, ...[...flagshipSlugs].reverse()]) {
+    await scrollToScene(page, slug, 0.5);
+    await expect(page.locator(`[data-flagship="${slug}"]`)).toHaveAttribute("data-active", "true");
+    await expect
+      .poll(() =>
+        page.locator("[data-flagship]").evaluateAll(
+          (scenes, slug) =>
+            scenes
+              .filter((scene) => (scene as HTMLElement).dataset.flagship !== slug)
+              .flatMap((scene) => [scene, ...scene.querySelectorAll("*")])
+              .filter((el) => getComputedStyle(el).visibility === "visible").length,
+          slug,
+        ),
+      { message: `leftovers over ${slug}` })
+      .toBe(0);
+  }
+});
+
+test("PRODWB dissolves from section to section without a cut", async ({ page }) => {
+  await page.goto("/?webgl-off");
+  await waitForExperience(page);
+  const clips = page.locator('[data-flagship="prodwb"] [data-clip]');
+  for (const next of [1, 2]) {
+    for (const i of [-8, -6, -4, -2, 0, 2, 4, 6, 8]) {
+      const pos = next + i * 0.04;
+      await scrollToScene(page, "prodwb", 0.02 + (0.96 * pos) / 3);
+      // One smooth curve over almost half a section, with the outgoing section whole underneath.
+      const t = Math.min(1, Math.max(0, (pos - next + 0.24) / 0.48));
+      await expect
+        .poll(() => clips.nth(next).evaluate((el) => Number(getComputedStyle(el).opacity)), { message: `section ${next + 1} at ${pos}` })
+        .toBeCloseTo(t * t * (3 - 2 * t), 1);
+      await expect(clips.nth(next - 1)).toHaveCSS("opacity", "1");
+    }
+  }
+});
+
+test("McCann's phone comes out of the window and its page scrolls", async ({ page }) => {
+  await page.goto("/?webgl-off");
+  await waitForExperience(page);
+  const scene = page.locator('[data-flagship="mccann-window"]');
+  const phone = scene.locator("[data-phone]");
+  const width = () => phone.evaluate((el) => el.getBoundingClientRect().height);
+  const read = () =>
+    scene.evaluate((el) => {
+      const m = (s: string) => new DOMMatrix(getComputedStyle(el.querySelector(s)!).transform);
+      return { scrolled: -m("[data-column]").m42, turned: Math.abs(m("[data-phone]").m13), size: m("[data-phone]").m22, door: m("[data-door]").m11 };
+    });
+  await scrollToScene(page, "mccann-window", 0);
+  await expect.poll(async () => (await read()).size).toBeLessThan(0.7);
+  expect((await read()).door).toBeGreaterThan(0.99);
+  const inside = await width();
+  await scrollToScene(page, "mccann-window", 0.34);
+  // Sashes open, the phone larger, turned in space, and still at the top of its page.
+  await expect.poll(async () => (await read()).door).toBeLessThan(0.15);
+  await expect.poll(async () => (await read()).turned).toBeGreaterThan(0.2);
+  expect(await width()).toBeGreaterThan(inside * 1.2);
+  let last = (await read()).scrolled;
+  for (const at of [0.5, 0.65, 0.8, 0.98]) {
+    await scrollToScene(page, "mccann-window", at);
+    await expect.poll(async () => (await read()).scrolled, { message: `at ${at}` }).toBeGreaterThan(last + 40);
+    await page.waitForTimeout(400);
+    last = (await read()).scrolled;
+    // In front of the frame, never over the chapter index.
+    const box = (await phone.boundingBox())!;
+    expect(box.y + box.height, `phone at ${at}`).toBeLessThanOrEqual((await page.locator("[data-chapter-index]").boundingBox())!.y);
+  }
+  await expect(scene.locator("[data-window-step]").last()).toHaveAttribute("data-current", "");
+  await scrollToScene(page, "mccann-window", 0);
+  await expect.poll(async () => (await read()).scrolled).toBeLessThan(1);
+});
+
+test("James' frames keep clear of his name and the copy", async ({ page }, testInfo) => {
+  test.skip(testInfo.project.name === "mobile-chromium", "phones scroll one column of frames instead");
+  await page.goto("/?webgl-off");
+  await waitForExperience(page);
+  for (const [width, height] of [
+    [1897, 820],
+    [1440, 900],
+    [1100, 700],
+  ] as const) {
+    await page.setViewportSize({ width, height });
+    for (const at of [0.05, 0.5, 0.95]) {
+      await scrollToScene(page, "james-robbins", at);
+      await page.waitForTimeout(500);
+      const box = await page.locator('[data-flagship="james-robbins"]').evaluate((scene) => {
+        const r = (el: Element) => el.getBoundingClientRect();
+        const frames = [...scene.querySelectorAll("[data-frame]")].map(r);
+        return {
+          name: r(scene.querySelector("h3")!).bottom,
+          top: Math.min(...frames.map((f) => f.top)),
+          bottom: Math.max(...frames.map((f) => f.bottom)),
+          copy: r(scene.querySelector(".fs-exhibition__copy")!).top,
+        };
+      });
+      const label = `${width}x${height} at ${at}`;
+      expect(box.top, label).toBeGreaterThanOrEqual(box.name);
+      expect(box.bottom, label).toBeLessThanOrEqual(box.copy);
+    }
+  }
+});
+
 test("the demo year is dense, spread over every month and reproducible", async ({}, testInfo) => {
   test.skip(testInfo.project.name !== "desktop-chromium");
   const days = demoDays();
@@ -404,7 +559,7 @@ test("the demo year is dense, spread over every month and reproducible", async (
   expect(new Set(cells.map((cell) => cell.count)).size).toBeGreaterThanOrEqual(10);
 });
 
-test("activity opens on the labelled skyline demo and switches to the live GitHub year", async ({ page }, testInfo) => {
+test("GitHub activity shows one labelled skyline, with no second view", async ({ page }, testInfo) => {
   await page.goto("/?webgl-off");
   await waitForExperience(page);
 
@@ -440,12 +595,11 @@ test("activity opens on the labelled skyline demo and switches to the live GitHu
   await scrollTo(0);
   await expect.poll(() => section.locator("[data-activity-stat]").first().evaluate((element) => Number(getComputedStyle(element).opacity))).toBeLessThan(0.05);
 
-  // The demo is the default, says what it is, and every number comes from its own dataset.
+  // One view only, which says what it is, and every number comes from its own dataset.
   await scrollTo(1);
-  const demo = section.getByRole("button", { name: "Skyline demo" });
-  const live = section.getByRole("button", { name: "Live GitHub activity" });
-  await expect(section).toHaveAttribute("data-activity-view", "demo");
-  await expect(demo).toHaveAttribute("aria-pressed", "true");
+  await expect(section.locator(".activity__kicker")).toHaveText("GitHub activity");
+  await expect(section.getByText(/skyline demo|live github/i)).toHaveCount(0);
+  await expect(section.locator(".activity__views")).toHaveCount(0);
   await expect(section.locator("[data-activity-note]")).toBeVisible();
   await expect(section.locator("[data-activity-note]")).toContainText(/simulated.*not my GitHub statistics/i);
   await expectStats();
@@ -455,22 +609,6 @@ test("activity opens on the labelled skyline demo and switches to the live GitHu
   expect(targets).toEqual([year.activeDays, year.busiest.count, year.longest.days, year.current.days]);
   await expect(section.locator("canvas")).toHaveAttribute("role", "img");
   await expect(section.locator("canvas")).toHaveAttribute("aria-label", new RegExp(`^${year.total} simulated contributions`));
-
-  // Live shows what GitHub reports, and nothing of the demo.
-  await live.click();
-  await expect(section).toHaveAttribute("data-activity-view", "live");
-  await expect(live).toHaveAttribute("aria-pressed", "true");
-  await expect(section.locator("[data-activity-note]")).not.toContainText(/simulated/i);
-  if ((await section.getAttribute("data-activity-state")) === "ready") {
-    await expectStats();
-    const total = Number((await section.locator("canvas").getAttribute("aria-label"))!.split(" ")[0].replace(/,/g, ""));
-    await expect(section.locator("canvas")).toHaveAttribute("aria-label", /^[\d,]+ contributions? on GitHub/);
-    await expect(section.locator("[data-activity-total]")).toHaveText(total.toLocaleString("en-US"));
-  } else {
-    await expect(section.locator("canvas")).toHaveCount(0);
-  }
-  await demo.click();
-  await expect(section.locator("[data-activity-total]")).toHaveText(String(year.total));
 });
 
 test("WebGL work chapter opens with the prism and Approach sheet, then hands the portal to the flagship stage", async ({
@@ -574,10 +712,8 @@ test("reduced motion keeps the hero static and inline work usable", async ({
   await expect(page.locator("#selected-work [data-archive-item]")).toHaveCount(archiveSlugs.length);
   const activity = page.locator("#activity");
   await expect(activity.locator(".activity__stage")).not.toHaveCSS("position", "sticky");
-  if ((await activity.getAttribute("data-activity-state")) === "ready") {
-    for (const stat of await activity.locator("[data-activity-stat]").all()) {
-      await expect(stat).toHaveCSS("opacity", "1");
-    }
+  for (const stat of await activity.locator("[data-activity-stat]").all()) {
+    await expect(stat).toHaveCSS("opacity", "1");
   }
 });
 
@@ -894,7 +1030,7 @@ test("mobile flagship scenes fit without overflow", async ({ page }, testInfo) =
         expect(box!.y + box!.height).toBeLessThanOrEqual(height + 1);
       }
       // The fixed media of a scene never runs into its copy (James' column scrolls under a fade by design).
-      const media = scene.locator(".fs-phone, .fs-session__monitor, .fs-window__frame");
+      const media = scene.locator(".fs-phone, .fs-session__monitor, .fs-window__phone");
       if (await media.count()) {
         const m = (await media.first().boundingBox())!;
         const c = (await scene.locator("[data-flagship-copy]").first().boundingBox())!;
