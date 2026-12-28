@@ -152,7 +152,7 @@ test("final contact gives Calendly priority while keeping WhatsApp easy to reach
 
   expect(geometry.documentWidth).toBeLessThanOrEqual(geometry.viewportWidth);
   expect(Math.min(...geometry.actionHeights)).toBeGreaterThanOrEqual(60);
-  expect(geometry.actionOpacities[0]).toBeGreaterThan(geometry.actionOpacities[1]);
+  expect(geometry.actionOpacities).toEqual([1, 1]);
 
   if (testInfo.project.name === "mobile-chromium") {
     expect(geometry.groupTop).toBeGreaterThan(geometry.copyBottom);
@@ -516,6 +516,7 @@ test("James' frames keep clear of his name and the copy", async ({ page }, testI
     [1897, 820],
     [1440, 900],
     [1100, 700],
+    [844, 390],
   ] as const) {
     await page.setViewportSize({ width, height });
     for (const at of [0.05, 0.5, 0.95]) {
@@ -525,6 +526,7 @@ test("James' frames keep clear of his name and the copy", async ({ page }, testI
         const r = (el: Element) => el.getBoundingClientRect();
         const frames = [...scene.querySelectorAll("[data-frame]")].map(r);
         return {
+          widest: Math.max(...frames.map((f) => f.width)),
           name: r(scene.querySelector("h3")!).bottom,
           top: Math.min(...frames.map((f) => f.top)),
           bottom: Math.max(...frames.map((f) => f.bottom)),
@@ -532,6 +534,7 @@ test("James' frames keep clear of his name and the copy", async ({ page }, testI
         };
       });
       const label = `${width}x${height} at ${at}`;
+      expect(box.widest, label).toBeGreaterThan(height > 480 ? width * 0.33 : 120);
       expect(box.top, label).toBeGreaterThanOrEqual(box.name);
       expect(box.bottom, label).toBeLessThanOrEqual(box.copy);
     }
@@ -583,7 +586,7 @@ test("GitHub activity shows one labelled skyline, with no second view", async ({
     }, fraction);
   const expectStats = async () => {
     const stats = section.locator("[data-activity-stat]");
-    await expect(stats).toHaveCount(4);
+    await expect(stats).toHaveCount(3);
     for (const stat of await stats.all()) {
       const target = await stat.getAttribute("data-activity-stat");
       await expect(stat.locator("[data-activity-value]")).toHaveText(Number(target).toLocaleString("en-US"));
@@ -606,7 +609,7 @@ test("GitHub activity shows one labelled skyline, with no second view", async ({
   const { stats: year } = buildModel(demoDays(), DEMO_END);
   await expect(section.locator("[data-activity-total]")).toHaveText(String(year.total));
   const targets = await section.locator("[data-activity-stat]").evaluateAll((els) => els.map((el) => Number((el as HTMLElement).dataset.activityStat)));
-  expect(targets).toEqual([year.activeDays, year.busiest.count, year.longest.days, year.current.days]);
+  expect(targets).toEqual([year.activeDays, year.busiest.count, year.longest.days]);
   await expect(section.locator("canvas")).toHaveAttribute("role", "img");
   await expect(section.locator("canvas")).toHaveAttribute("aria-label", new RegExp(`^${year.total} simulated contributions`));
 });
